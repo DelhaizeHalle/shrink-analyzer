@@ -22,7 +22,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v19 - controle terugbetaling en datumweergave"
+APP_VERSION = "v18 - dynamische leeggoedcategorieën"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -683,10 +683,10 @@ if menu == "♻️ Leeggoedbeheer":
 
     if leeggoed.empty:
         leeggoed = pd.DataFrame(columns=["id", "datum_bon", "bonnummer", "categorie", "verwacht_totaal", "gecrediteerd_bedrag", "verschil", "status", "opgehaald", "datum_opgehaald", "datum_verwerkt", "opmerkingen", "ticketnummer", "is_sst_ticket", "ticketwaarde_verwacht"])
-    for c in ["verwacht_totaal", "gecrediteerd_bedrag", "verschil", "ticketwaarde_verwacht", "aantal_stuks", "aantal_stapels", "controlebedrag", "controleverschil"]:
+    for c in ["verwacht_totaal", "gecrediteerd_bedrag", "verschil", "ticketwaarde_verwacht", "aantal_stuks", "aantal_stapels"]:
         if c in leeggoed:
             leeggoed[c] = pd.to_numeric(leeggoed[c], errors="coerce")
-    for c in ["datum_bon", "datum_opgehaald", "datum_verwerkt", "datum_controle"]:
+    for c in ["datum_bon", "datum_opgehaald", "datum_verwerkt"]:
         if c in leeggoed:
             leeggoed[c] = pd.to_datetime(leeggoed[c], errors="coerce")
 
@@ -701,8 +701,6 @@ if menu == "♻️ Leeggoedbeheer":
         te_laat = int((leeggoed["opgehaald"].fillna(False).astype(bool) & leeggoed["datum_verwerkt"].isna() & ((pd.Timestamp.today().normalize() - leeggoed["datum_opgehaald"]).dt.days > 8)).sum()) if not leeggoed.empty else 0
         ticketregels = int(leeggoed["is_sst_ticket"].fillna(False).astype(bool).sum()) if not leeggoed.empty else 0
         ticketwaarde = float(leeggoed.loc[leeggoed["is_sst_ticket"].fillna(False).astype(bool), "ticketwaarde_verwacht"].fillna(0).sum()) if not leeggoed.empty else 0
-        gecontroleerd = int(leeggoed.get("controle_dag_erna", pd.Series(False, index=leeggoed.index)).fillna(False).astype(bool).sum()) if not leeggoed.empty else 0
-        nog_controleren = int((leeggoed.get("datum_verwerkt", pd.Series(pd.NaT, index=leeggoed.index)).notna() & ~leeggoed.get("controle_dag_erna", pd.Series(False, index=leeggoed.index)).fillna(False).astype(bool)).sum()) if not leeggoed.empty else 0
         k1,k2,k3,k4 = st.columns(4)
         k1.metric("Verwacht totaal", format_euro(totaal_verwacht))
         k2.metric("Gecrediteerd", format_euro(totaal_gecrediteerd))
@@ -713,19 +711,13 @@ if menu == "♻️ Leeggoedbeheer":
         k6.metric("Wacht op verwerking", wacht_verwerking)
         k7.metric("Meer dan 8 dagen", te_laat)
         k8.metric("SST-ticketregels", ticketregels, help=f"Verwachte ticketwaarde: {format_euro(ticketwaarde)}")
-        k9, k10 = st.columns(2)
-        k9.metric("Terugbetaling gecontroleerd", gecontroleerd)
-        k10.metric("Nog dag erna te controleren", nog_controleren)
         st.divider()
         st.subheader("SST-tickets")
         st.metric("Totale verwachte waarde SST-tickets", format_euro(ticketwaarde))
         if not leeggoed.empty:
             tickets = leeggoed[leeggoed["is_sst_ticket"].fillna(False).astype(bool)]
             if not tickets.empty:
-                ticket_display = tickets[[c for c in ["datum_bon", "bonnummer", "categorie", "ticketnummer", "ticketwaarde_verwacht", "opmerkingen"] if c in tickets]].copy()
-                if "datum_bon" in ticket_display:
-                    ticket_display["datum_bon"] = pd.to_datetime(ticket_display["datum_bon"], errors="coerce").dt.strftime("%d/%m/%Y")
-                st.dataframe(ticket_display.rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "ticketnummer":"Ticketnummer", "ticketwaarde_verwacht":"Ticketwaarde verwacht", "opmerkingen":"Opmerkingen"}), use_container_width=True, hide_index=True)
+                st.dataframe(tickets[[c for c in ["datum_bon", "bonnummer", "categorie", "ticketnummer", "ticketwaarde_verwacht", "opmerkingen"] if c in tickets]].rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "ticketnummer":"Ticketnummer", "ticketwaarde_verwacht":"Ticketwaarde verwacht", "opmerkingen":"Opmerkingen"}), use_container_width=True, hide_index=True)
             else:
                 st.info("Er zijn nog geen SST-ticketregels aangeduid.")
 
@@ -740,16 +732,11 @@ if menu == "♻️ Leeggoedbeheer":
                     if col in view:
                         mask |= view[col].fillna("").astype(str).str.contains(zoek.strip(), case=False, regex=False)
                 view = view[mask]
-            toon = [c for c in ["datum_bon", "bonnummer", "categorie", "aantal_stuks", "verwacht_totaal", "opgehaald", "datum_opgehaald", "datum_verwerkt", "gecrediteerd_bedrag", "datum_controle", "controlebedrag", "controleverschil", "status", "ticketnummer"] if c in view]
-            display = view[toon].copy()
-            for date_col in ["datum_bon", "datum_opgehaald", "datum_verwerkt", "datum_controle"]:
-                if date_col in display:
-                    display[date_col] = pd.to_datetime(display[date_col], errors="coerce").dt.strftime("%d/%m/%Y")
-            display = display.rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "aantal_stuks":"Aantal stuks", "verwacht_totaal":"Verwacht", "opgehaald":"Opgehaald", "datum_opgehaald":"Datum opgehaald", "datum_verwerkt":"Datum verwerkt", "gecrediteerd_bedrag":"Gecrediteerd", "verschil":"Verschil", "datum_controle":"Datum controle", "controlebedrag":"Controlebedrag", "controleverschil":"Controleverschil", "status":"Status", "ticketnummer":"SST-ticket"})
+            toon = [c for c in ["datum_bon", "bonnummer", "categorie", "aantal_stuks", "verwacht_totaal", "opgehaald", "datum_opgehaald", "datum_verwerkt", "gecrediteerd_bedrag", "verschil", "status", "ticketnummer"] if c in view]
+            display = view[toon].copy().rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "aantal_stuks":"Aantal stuks", "verwacht_totaal":"Verwacht", "opgehaald":"Opgehaald", "datum_opgehaald":"Datum opgehaald", "datum_verwerkt":"Datum verwerkt", "gecrediteerd_bedrag":"Gecrediteerd", "verschil":"Verschil", "status":"Status", "ticketnummer":"SST-ticket"})
             st.dataframe(display, use_container_width=True, hide_index=True)
             st.caption(f"{len(view)} van {len(leeggoed)} retourbonregels")
             st.subheader("Retourbon verwerken / bijwerken")
-            st.caption("Vul bij de verwerking het gecrediteerde bedrag in. Controleer de volgende dag het effectieve terugbetaalde bedrag en vink de controle af.")
             opties = view["id"].dropna().tolist() if "id" in view else []
             if opties:
                 gekozen_id = st.selectbox("Selecteer retourbonregel (database-ID)", opties, format_func=lambda x: f"ID {x} · bon {view.loc[view['id']==x, 'bonnummer'].iloc[0]} · {view.loc[view['id']==x, 'categorie'].iloc[0]}")
@@ -765,13 +752,6 @@ if menu == "♻️ Leeggoedbeheer":
                     bestaand_krediet = float(bestaand_krediet) if pd.notna(bestaand_krediet) else 0.0
                     aantal_verwerkt = st.number_input("Verwerkt aantal bakken", min_value=0, step=1, value=bestaand_aantal)
                     krediet = st.number_input("Gecrediteerd bedrag (€)", min_value=0.0, step=0.01, value=bestaand_krediet)
-                    st.markdown("**Controle de volgende dag**")
-                    controle_n = st.checkbox("Terugbetaling de dag erna gecontroleerd?", value=bool(rij.get("controle_dag_erna", False)))
-                    datum_controle_default = rij["datum_controle"].date() if pd.notna(rij.get("datum_controle")) else (datetime.date.today() + datetime.timedelta(days=1))
-                    datum_controle = st.date_input("Datum controle", value=datum_controle_default)
-                    bestaand_controlebedrag = rij.get("controlebedrag")
-                    bestaand_controlebedrag = float(bestaand_controlebedrag) if pd.notna(bestaand_controlebedrag) else bestaand_krediet
-                    controlebedrag = st.number_input("Effectief terugbetaald volgens controle (€)", min_value=0.0, step=0.01, value=bestaand_controlebedrag)
                     notitie = st.text_input("Opmerkingen", value=str(rij.get("opmerkingen") or ""))
                     ticket = st.checkbox("SST-ticket", value=bool(rij.get("is_sst_ticket", False)))
                     ticketnr = st.text_input("Ticketnummer", value=str(rij.get("ticketnummer") or ""))
@@ -786,8 +766,7 @@ if menu == "♻️ Leeggoedbeheer":
                         status_n = "Te laat - meer dan 8 dagen" if (datetime.date.today() - datum_op).days > 8 else "Wacht op verwerking"
                     else:
                         status_n = "Nog niet opgehaald"
-                    controleverschil = round(float(rij.get("verwacht_totaal") or 0) - float(controlebedrag), 2) if controle_n else None
-                    update = {"opgehaald": opgehaald_n, "datum_opgehaald": datum_op.isoformat() if opgehaald_n else None, "datum_verwerkt": datum_ver.isoformat() if verwerkt_n else None, "verwerkt_aantal_bakken": int(aantal_verwerkt), "gecrediteerd_bedrag": float(krediet) if verwerkt_n else None, "verschil": round(float(rij.get("verwacht_totaal") or 0) - float(krediet), 2) if verwerkt_n else None, "controle_dag_erna": bool(controle_n), "datum_controle": datum_controle.isoformat() if controle_n else None, "controlebedrag": float(controlebedrag) if controle_n else None, "controleverschil": controleverschil, "opmerkingen": notitie, "is_sst_ticket": ticket, "ticketnummer": ticketnr or None, "ticketwaarde_verwacht": float(ticketbedrag) if ticket else 0, "status": status_n}
+                    update = {"opgehaald": opgehaald_n, "datum_opgehaald": datum_op.isoformat() if opgehaald_n else None, "datum_verwerkt": datum_ver.isoformat() if verwerkt_n else None, "verwerkt_aantal_bakken": int(aantal_verwerkt), "gecrediteerd_bedrag": float(krediet) if verwerkt_n else None, "verschil": round(float(rij.get("verwacht_totaal") or 0) - float(krediet), 2) if verwerkt_n else None, "opmerkingen": notitie, "is_sst_ticket": ticket, "ticketnummer": ticketnr or None, "ticketwaarde_verwacht": float(ticketbedrag) if ticket else 0, "status": status_n}
                     try:
                         get_supabase().table("leeggoed_retourbonnen").update(update).eq("id", int(gekozen_id)).eq("store_id", STORE_ID).execute()
                         st.cache_data.clear()
