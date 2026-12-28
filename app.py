@@ -780,7 +780,12 @@ if menu == "♻️ Leeggoedbeheer":
         if categorieen.empty:
             st.error("Geen categorieën gevonden in leeggoed_categorieen.")
         else:
-            cats = categorieen[categorieen["actief"].fillna(True).astype(bool)].copy()
+            # VOEDING grijs is geen geldige leeggoedcategorie meer.
+            # Historische retourbonregels blijven behouden; alleen nieuwe invoer wordt gefilterd.
+            cats = categorieen[
+                categorieen["actief"].fillna(True).astype(bool)
+                & (categorieen["categorie"].astype(str).str.strip() != "VOEDING grijs")
+            ].copy()
             cat_namen = cats["categorie"].tolist()
             with st.form("leeggoed_nieuwe_regel"):
                 datum_bon = st.date_input("Datum bon", value=datetime.date.today())
