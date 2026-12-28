@@ -22,7 +22,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v16 - vaste stapelgroottes leeggoed"
+APP_VERSION = "v17 - leeggoed stapelgroottes geforceerd"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -789,7 +789,7 @@ if menu == "♻️ Leeggoedbeheer":
                 & (categorieen["categorie"].astype(str).str.strip() != "VOEDING grijs")
             ].copy()
             cat_namen = cats["categorie"].tolist()
-            with st.form("leeggoed_nieuwe_regel"):
+            with st.form("leeggoed_nieuwe_regel_v17"):
                 datum_bon = st.date_input("Datum bon", value=datetime.date.today())
                 bonnummer = st.text_input("Bonnummer")
                 categorie = st.selectbox("Categorie", cat_namen)
@@ -810,14 +810,12 @@ if menu == "♻️ Leeggoedbeheer":
                         key="leeggoed_stapelgrootte_frgr_groen",
                     )
                 else:
-                    per_stapel = vaste_stapelgroottes.get(categorie_key, int(stapels[0]) if stapels else 1)
-                    # Vaste stapelgroottes worden als niet-aanpasbaar veld getoond.
-                    st.text_input(
-                        "Bakken per stapel",
-                        value=str(per_stapel),
-                        disabled=True,
-                        key=f"leeggoed_stapelgrootte_vast_{categorie_key.replace('&', 'en').replace(' ', '_')}",
-                    )
+                    if categorie_key not in vaste_stapelgroottes:
+                        st.error(f"Geen vaste stapelgrootte ingesteld voor categorie: {categorie}")
+                        st.stop()
+                    per_stapel = vaste_stapelgroottes[categorie_key]
+                    # Gebruik geen invoerveld of selectbox: vaste aantallen worden enkel als tekst getoond.
+                    st.info(f"Bakken per stapel: **{per_stapel}**")
                     if categorie_key == "fr&gr blauw":
                         st.caption("Altijd 96 bakken per stapel. Eén europallet wordt automatisch toegevoegd.")
                 aantal_stapels = st.number_input("Aantal stapels", min_value=0, step=1, value=1)
