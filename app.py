@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v29 - statuskaart tekststijl gelijkgetrokken"
+APP_VERSION = "v30 - statuskaart knoppen fijnstelling"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1007,9 +1007,12 @@ if menu == "♻️ Leeggoedbeheer":
                 st.markdown(
                     """
                     <style>
-                    div[class*="st-key-status_click_"] div[data-testid="stButton"] > button {
-                        width: 100%;
-                        min-height: 28px;
+                    /* Streamlit kan de widget-key op de button-wrapper zelf plaatsen
+                       of op een bovenliggende div; beide DOM-structuren worden gestyled. */
+                    div[class*="st-key-status_click_"] button,
+                    div[data-testid="stButton"][class*="st-key-status_click_"] button {
+                        width: 100% !important;
+                        min-height: 28px !important;
                         display: flex !important;
                         align-items: center !important;
                         justify-content: flex-start !important;
@@ -1017,19 +1020,22 @@ if menu == "♻️ Leeggoedbeheer":
                         padding: 0 !important;
                         margin: 0 !important;
                         border: 0 !important;
+                        outline: 0 !important;
                         background: transparent !important;
                         box-shadow: none !important;
                         color: inherit !important;
                     }
-                    div[class*="st-key-status_click_"] div[data-testid="stButton"] > button p {
-                        width: 100%;
+                    div[class*="st-key-status_click_"] button p,
+                    div[data-testid="stButton"][class*="st-key-status_click_"] button p {
+                        width: 100% !important;
                         text-align: left !important;
                         font-size: 16px !important;
                         font-weight: 650 !important;
                         line-height: 1.35 !important;
                         margin: 0 !important;
                     }
-                    div[class*="st-key-status_click_"] div[data-testid="stButton"] > button:hover {
+                    div[class*="st-key-status_click_"] button:hover,
+                    div[data-testid="stButton"][class*="st-key-status_click_"] button:hover {
                         color: #268F79 !important;
                         background: transparent !important;
                     }
@@ -1060,6 +1066,7 @@ if menu == "♻️ Leeggoedbeheer":
                                     label,
                                     key=f"status_click_{'niet_opgehaald' if label == 'Nog niet opgehaald' else 'wacht_verwerking'}",
                                     use_container_width=True,
+                                    type="tertiary",
                                     help=f"Toon de retourbonnen: {omschrijving.lower()}.",
                                 ):
                                     st.session_state["leeggoed_status_detail"] = label
