@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v28 - statuskaarten uniforme layout"
+APP_VERSION = "v29 - statuskaart tekststijl gelijkgetrokken"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1007,20 +1007,29 @@ if menu == "♻️ Leeggoedbeheer":
                 st.markdown(
                     """
                     <style>
-                    div[class*="st-key-status_click_"] button {
+                    div[class*="st-key-status_click_"] div[data-testid="stButton"] > button {
                         width: 100%;
                         min-height: 28px;
-                        justify-content: flex-start;
-                        text-align: left;
+                        display: flex !important;
+                        align-items: center !important;
+                        justify-content: flex-start !important;
+                        text-align: left !important;
                         padding: 0 !important;
                         margin: 0 !important;
                         border: 0 !important;
                         background: transparent !important;
                         box-shadow: none !important;
-                        font-weight: 650 !important;
                         color: inherit !important;
                     }
-                    div[class*="st-key-status_click_"] button:hover {
+                    div[class*="st-key-status_click_"] div[data-testid="stButton"] > button p {
+                        width: 100%;
+                        text-align: left !important;
+                        font-size: 16px !important;
+                        font-weight: 650 !important;
+                        line-height: 1.35 !important;
+                        margin: 0 !important;
+                    }
+                    div[class*="st-key-status_click_"] div[data-testid="stButton"] > button:hover {
                         color: #268F79 !important;
                         background: transparent !important;
                     }
