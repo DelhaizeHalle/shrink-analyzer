@@ -802,13 +802,22 @@ if menu == "♻️ Leeggoedbeheer":
                     "dolly": 12,
                 }
                 if categorie_key == "fr&gr groen":
-                    per_stapel = st.selectbox("Bakken per stapel", [60, 120, 240])
+                    per_stapel = st.selectbox(
+                        "Bakken per stapel",
+                        [60, 120, 240],
+                        key="leeggoed_stapelgrootte_frgr_groen",
+                    )
                 else:
                     per_stapel = vaste_stapelgroottes.get(categorie_key, int(stapels[0]) if stapels else 1)
+                    # Vaste stapelgroottes worden als niet-aanpasbaar veld getoond.
+                    st.text_input(
+                        "Bakken per stapel",
+                        value=str(per_stapel),
+                        disabled=True,
+                        key=f"leeggoed_stapelgrootte_vast_{categorie_key.replace('&', 'en').replace(' ', '_')}",
+                    )
                     if categorie_key == "fr&gr blauw":
-                        st.caption("Vaste stapel: 96 bakken + automatisch 1 europallet per stapel.")
-                    else:
-                        st.caption(f"Vaste stapelgrootte: {per_stapel} stuks.")
+                        st.caption("Altijd 96 bakken per stapel. Eén europallet wordt automatisch toegevoegd.")
                 aantal_stapels = st.number_input("Aantal stapels", min_value=0, step=1, value=1)
                 if categorie_key == "fr&gr blauw":
                     europallets = float(aantal_stapels)
