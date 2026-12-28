@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v22 - Delhaize Halle Management"
+APP_VERSION = "v23 - Management navigatie gefixt"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -578,6 +578,11 @@ def render_branding():
     )
 
 
+def set_management_module(module_name):
+    """Wijzig de modulekeuze via een Streamlit callback vóór de rerun."""
+    st.session_state["management_module"] = module_name
+
+
 st.session_state.setdefault("user", None)
 render_branding()
 
@@ -678,9 +683,12 @@ else:
     )
 
 if module != "🏠 Startpagina":
-    if st.sidebar.button("↩ Terug naar startpagina", use_container_width=True):
-        st.session_state["management_module"] = "🏠 Startpagina"
-        st.rerun()
+    st.sidebar.button(
+        "↩ Terug naar startpagina",
+        use_container_width=True,
+        on_click=set_management_module,
+        args=("🏠 Startpagina",),
+    )
 
 show_flash()
 st.sidebar.caption(f"Management {APP_VERSION}")
@@ -732,9 +740,14 @@ if menu == "🏠 Startpagina":
             """,
             unsafe_allow_html=True,
         )
-        if st.button("Open Shrink Analyzer  →", key="open_shrink_module", use_container_width=True, type="primary"):
-            st.session_state["management_module"] = "📉 Shrink Analyzer"
-            st.rerun()
+        st.button(
+            "Open Shrink Analyzer  →",
+            key="open_shrink_module",
+            use_container_width=True,
+            type="primary",
+            on_click=set_management_module,
+            args=("📉 Shrink Analyzer",),
+        )
 
     with right:
         st.markdown(
@@ -751,9 +764,14 @@ if menu == "🏠 Startpagina":
             """,
             unsafe_allow_html=True,
         )
-        if st.button("Open Leeggoedbeheer  →", key="open_leeggoed_module", use_container_width=True, type="primary"):
-            st.session_state["management_module"] = "♻️ Leeggoedbeheer"
-            st.rerun()
+        st.button(
+            "Open Leeggoedbeheer  →",
+            key="open_leeggoed_module",
+            use_container_width=True,
+            type="primary",
+            on_click=set_management_module,
+            args=("♻️ Leeggoedbeheer",),
+        )
 
     st.divider()
     st.markdown("#### Eén platform, twee afzonderlijke modules")
