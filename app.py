@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v25 - dashboard uitlijning"
+APP_VERSION = "v26 - doorklikken op retourstatus"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1005,24 +1005,83 @@ if menu == "♻️ Leeggoedbeheer":
                 for label, kleur, omschrijving in status_items:
                     aantal = int(status_totaal.get(label, 0))
                     percentage = (aantal / totaal_regels * 100) if totaal_regels else 0
-                    st.markdown(
-                        f"""
-                        <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;margin:8px 0;border:1px solid rgba(128,128,128,.18);border-radius:12px;min-height:70px;box-sizing:border-box;">
-                          <div style="display:flex;align-items:center;gap:12px;">
-                            <div style="width:8px;height:36px;border-radius:8px;background:{kleur};flex-shrink:0;"></div>
-                            <div>
-                              <div style="font-weight:650;">{label}</div>
-                              <div style="font-size:12px;color:gray;">{omschrijving}</div>
+
+                    # Alleen de twee openstaande statussen zijn aanklikbaar.
+                    if label in ["Nog niet opgehaald", "Wacht op verwerking"]:
+                        knoptekst = f"{label}  ·  {aantal} bonnen  ·  {percentage:.1f}%"
+                        if st.button(
+                            knoptekst,
+                            key=f"status_detail_{label}",
+                            use_container_width=True,
+                            help=f"Toon de retourbonnen: {omschrijving.lower()}.",
+                        ):
+                            st.session_state["leeggoed_status_detail"] = label
+                    else:
+                        st.markdown(
+                            f"""
+                            <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;margin:8px 0;border:1px solid rgba(128,128,128,.18);border-radius:12px;min-height:70px;box-sizing:border-box;">
+                              <div style="display:flex;align-items:center;gap:12px;">
+                                <div style="width:8px;height:36px;border-radius:8px;background:{kleur};flex-shrink:0;"></div>
+                                <div>
+                                  <div style="font-weight:650;">{label}</div>
+                                  <div style="font-size:12px;color:gray;">{omschrijving}</div>
+                                </div>
+                              </div>
+                              <div style="text-align:right;min-width:58px;">
+                                <div style="font-size:22px;font-weight:700;">{aantal}</div>
+                                <div style="font-size:12px;color:gray;">{percentage:.1f}%</div>
+                              </div>
                             </div>
-                          </div>
-                          <div style="text-align:right;min-width:58px;">
-                            <div style="font-size:22px;font-weight:700;">{aantal}</div>
-                            <div style="font-size:12px;color:gray;">{percentage:.1f}%</div>
-                          </div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
+                            """,
+                            unsafe_allow_html=True,
+                        )
+
+            # Detailweergave verschijnt wanneer een openstaande status wordt aangeklikt.
+            geselecteerde_status = st.session_state.get("leeggoed_status_detail")
+            if geselecteerde_status in ["Nog niet opgehaald", "Wacht op verwerking"]:
+                if geselecteerde_status == "Nog niet opgehaald":
+                    detail_mask = ~chart_data["is_opgehaald"]
+                else:
+                    detail_mask = chart_data["is_opgehaald"] & ~chart_data["is_verwerkt"]
+
+                detail = chart_data.loc[detail_mask].copy()
+                detail = detail.sort_values("datum_bon", ascending=False, na_position="last")
+                st.divider()
+                detail_kop, detail_actie = st.columns([4, 1])
+                with detail_kop:
+                    st.markdown(f"#### Retourbonnen: {geselecteerde_status}")
+                    st.caption(f"{len(detail)} retourbonnen die nog opvolging vragen.")
+                with detail_actie:
+                    if st.button("Sluiten", key="sluit_status_detail", use_container_width=True):
+                        st.session_state.pop("leeggoed_status_detail", None)
+                        st.rerun()
+
+                if not detail.empty:
+                    detail_kolommen = [
+                        c for c in [
+                            "datum_bon", "bonnummer", "categorie", "aantal_stuks",
+                            "verwacht_totaal", "datum_opgehaald", "ticketnummer", "opmerkingen"
+                        ] if c in detail.columns
+                    ]
+                    detail_tabel = detail[detail_kolommen].copy()
+                    for datumkolom in ["datum_bon", "datum_opgehaald"]:
+                        if datumkolom in detail_tabel:
+                            detail_tabel[datumkolom] = pd.to_datetime(
+                                detail_tabel[datumkolom], errors="coerce"
+                            ).dt.strftime("%d/%m/%Y")
+                    detail_tabel = detail_tabel.rename(columns={
+                        "datum_bon": "Datum bon",
+                        "bonnummer": "Bonnummer",
+                        "categorie": "Categorie",
+                        "aantal_stuks": "Aantal bakken",
+                        "verwacht_totaal": "Verwacht bedrag",
+                        "datum_opgehaald": "Datum opgehaald",
+                        "ticketnummer": "SST-ticket",
+                        "opmerkingen": "Opmerkingen",
+                    })
+                    st.dataframe(detail_tabel, use_container_width=True, hide_index=True)
+                else:
+                    st.success("Er zijn geen retourbonnen meer in deze status.")
         else:
             st.info("Zodra je retourbonnen toevoegt, verschijnen hier de grafieken.")
 
