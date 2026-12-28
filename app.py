@@ -22,6 +22,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
+APP_VERSION = "v16 - vaste stapelgroottes leeggoed"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -671,6 +672,7 @@ if menu == "♻️ Leeggoedbeheer":
 
     st.title("♻️ Leeggoedbeheer")
     st.caption("Retourbonnen, ophalingen, verwerking, SST-tickets en maandelijkse verschillen.")
+    st.caption(f"App-versie: {APP_VERSION}")
 
     try:
         leeggoed = fetch_all("leeggoed_retourbonnen")
