@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v27 - statuskaarten behouden"
+APP_VERSION = "v28 - statuskaarten uniforme layout"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1002,41 +1002,53 @@ if menu == "♻️ Leeggoedbeheer":
                     ("Wacht op verwerking", "#E3A23B", "Opgehaald, maar nog niet verwerkt"),
                     ("Verwerkt", "#268F79", "Verwerking geregistreerd"),
                 ]
-                # Behoud de oorspronkelijke statuskaart-look, maar maak de twee
-                # openstaande kaarten aanklikbaar via een transparante knop.
+                # Alle drie statuskaarten gebruiken exact dezelfde kolomindeling:
+                # kleurstrook links, titel/omschrijving midden, aantal/% rechts.
                 st.markdown(
                     """
                     <style>
                     div[class*="st-key-status_click_"] button {
                         width: 100%;
-                        min-height: 68px;
-                        text-align: left;
+                        min-height: 28px;
                         justify-content: flex-start;
-                        white-space: pre-wrap;
-                        background: transparent;
-                        border: 0;
-                        box-shadow: none;
-                        padding: 0;
+                        text-align: left;
+                        padding: 0 !important;
+                        margin: 0 !important;
+                        border: 0 !important;
+                        background: transparent !important;
+                        box-shadow: none !important;
+                        font-weight: 650 !important;
+                        color: inherit !important;
                     }
                     div[class*="st-key-status_click_"] button:hover {
-                        background: rgba(128,128,128,.06);
-                        border: 0;
-                        color: inherit;
+                        color: #268F79 !important;
+                        background: transparent !important;
                     }
                     </style>
                     """,
                     unsafe_allow_html=True,
                 )
+
                 for label, kleur, omschrijving in status_items:
                     aantal = int(status_totaal.get(label, 0))
                     percentage = (aantal / totaal_regels * 100) if totaal_regels else 0
 
                     with st.container(border=True):
-                        kaart_links, kaart_rechts = st.columns([5, 1])
-                        with kaart_links:
+                        kaart_kleur, kaart_tekst, kaart_cijfers = st.columns(
+                            [0.12, 5.2, 0.7],
+                            vertical_alignment="center",
+                        )
+
+                        with kaart_kleur:
+                            st.markdown(
+                                f'<div style="width:8px;height:38px;border-radius:8px;background:{kleur};margin:0 auto;"></div>',
+                                unsafe_allow_html=True,
+                            )
+
+                        with kaart_tekst:
                             if label in ["Nog niet opgehaald", "Wacht op verwerking"]:
                                 if st.button(
-                                    f"{label}\\n{omschrijving}",
+                                    label,
                                     key=f"status_click_{'niet_opgehaald' if label == 'Nog niet opgehaald' else 'wacht_verwerking'}",
                                     use_container_width=True,
                                     help=f"Toon de retourbonnen: {omschrijving.lower()}.",
@@ -1044,23 +1056,20 @@ if menu == "♻️ Leeggoedbeheer":
                                     st.session_state["leeggoed_status_detail"] = label
                             else:
                                 st.markdown(
-                                    f"""
-                                    <div style="display:flex;align-items:center;gap:12px;min-height:68px;padding:4px 0;">
-                                      <div style="width:8px;height:36px;border-radius:8px;background:{kleur};flex-shrink:0;"></div>
-                                      <div>
-                                        <div style="font-weight:650;">{label}</div>
-                                        <div style="font-size:12px;color:gray;">{omschrijving}</div>
-                                      </div>
-                                    </div>
-                                    """,
+                                    f'<div style="font-weight:650;line-height:1.35;padding-top:3px;">{label}</div>',
                                     unsafe_allow_html=True,
                                 )
-                        with kaart_rechts:
+                            st.markdown(
+                                f'<div style="font-size:12px;color:gray;line-height:1.4;">{omschrijving}</div>',
+                                unsafe_allow_html=True,
+                            )
+
+                        with kaart_cijfers:
                             st.markdown(
                                 f"""
-                                <div style="text-align:right;padding:8px 0;min-height:60px;">
-                                  <div style="font-size:22px;font-weight:700;">{aantal}</div>
-                                  <div style="font-size:12px;color:gray;">{percentage:.1f}%</div>
+                                <div style="text-align:right;padding:2px 0;">
+                                  <div style="font-size:22px;font-weight:700;line-height:1.2;">{aantal}</div>
+                                  <div style="font-size:12px;color:gray;margin-top:3px;">{percentage:.1f}%</div>
                                 </div>
                                 """,
                                 unsafe_allow_html=True,
