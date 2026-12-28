@@ -793,22 +793,38 @@ if menu == "♻️ Leeggoedbeheer":
                 categorie = st.selectbox("Categorie", cat_namen)
                 cat = cats[cats["categorie"] == categorie].iloc[0]
                 stapels = json.loads(cat["stapelgroottes"]) if isinstance(cat["stapelgroottes"], str) else (cat["stapelgroottes"] or [])
-                if categorie == "FR&GR groen":
-                    per_stapel = st.selectbox("Bakken per stapel", stapels or [60,120,240])
+                categorie_key = str(categorie).strip().casefold()
+                vaste_stapelgroottes = {
+                    "fr&gr blauw": 96,
+                    "beenh zwart": 80,
+                    "quarter box": 5,
+                    "dps droog": 40,
+                    "dolly": 12,
+                }
+                if categorie_key == "fr&gr groen":
+                    per_stapel = st.selectbox("Bakken per stapel", [60, 120, 240])
                 else:
-                    per_stapel = int(stapels[0]) if stapels else 1
-                    st.caption(f"Stapelgrootte: {per_stapel} stuks")
-                aantal_stapels = st.number_input("Aantal stapels", min_value=0.0, step=1.0, value=1.0)
+                    per_stapel = vaste_stapelgroottes.get(categorie_key, int(stapels[0]) if stapels else 1)
+                    if categorie_key == "fr&gr blauw":
+                        st.caption("Vaste stapel: 96 bakken + automatisch 1 europallet per stapel.")
+                    else:
+                        st.caption(f"Vaste stapelgrootte: {per_stapel} stuks.")
+                aantal_stapels = st.number_input("Aantal stapels", min_value=0, step=1, value=1)
+                if categorie_key == "fr&gr blauw":
+                    europallets = float(aantal_stapels)
+                    st.caption(f"Europallets automatisch: {int(europallets)}")
+                else:
+                    europallets = st.number_input("Aantal europallets", min_value=0.0, step=1.0, value=0.0)
                 # Dolly-regels: automatisch één dolly per stapel voor groen, zwart en DPS droog.
                 # Blauw en Quarter Box krijgen geen inbegrepen dolly.
-                if categorie in ["FR&GR groen", "BEENH zwart", "DPS droog"]:
+                categorie_key = str(categorie).strip().casefold()
+                if categorie_key in ["fr&gr groen", "beenh zwart", "dps droog"]:
                     st.caption("Automatisch: 1 dolly van €40 per stapel wordt meegerekend.")
-                elif categorie == "DOLLY":
+                elif categorie_key == "dolly":
                     st.caption("Automatisch: 12 dolly's per stapel aan €40 per stuk.")
                 else:
-                    st.caption("Voor deze categorie wordt geen dolly automatisch meegerekend.")
+                    st.caption("Geen inbegrepen dolly voor deze categorie (ook niet voor FR&GR blauw of Quarter Box).")
                 extra_dollys = st.number_input("Extra dolly's (optioneel)", min_value=0.0, step=1.0, value=0.0)
-                europallets = st.number_input("Aantal europallets", min_value=0.0, step=1.0, value=0.0)
                 opgehaald_nieuw = st.checkbox("Al opgehaald?")
                 datum_op_nieuw = st.date_input("Datum opgehaald", value=datetime.date.today())
                 sst_nieuw = st.checkbox("SST-ticketregel")
@@ -824,7 +840,8 @@ if menu == "♻️ Leeggoedbeheer":
                     stuks = int(per_stapel * aantal_stapels)
                     prijs = float(cat["waarde_per_stuk"])
                     # DOLLY als aparte categorie: 12 stuks per stapel, elk €40.
-                    if categorie == "DOLLY":
+                    categorie_key = str(categorie).strip().casefold()
+                    if categorie_key == "dolly":
                         stuks = int(12 * aantal_stapels)
                         prijs = 40.0
                         bedrag = round(stuks * prijs, 2)
@@ -832,7 +849,7 @@ if menu == "♻️ Leeggoedbeheer":
                         dolly_bedrag = round(float(extra_dollys) * 40.0, 2)
                     else:
                         bedrag = round(stuks * prijs, 2)
-                        inbegrepen_dolly = float(aantal_stapels) if categorie in ["FR&GR groen", "BEENH zwart", "DPS droog"] else 0.0
+                        inbegrepen_dolly = float(aantal_stapels) if categorie_key in ["fr&gr groen", "beenh zwart", "dps droog"] else 0.0
                         dolly_bedrag = round((inbegrepen_dolly + float(extra_dollys)) * 40.0, 2)
                     waarde_pallet = float(cat.get("waarde_europallet", 12) or 0)
                     pallet_bedrag = round(europallets * waarde_pallet, 2)
