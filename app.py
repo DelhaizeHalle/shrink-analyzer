@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v30 - statuskaart knoppen fijnstelling"
+APP_VERSION = "v31 - statuskaart uitlijning"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1016,6 +1016,7 @@ if menu == "♻️ Leeggoedbeheer":
                         display: flex !important;
                         align-items: center !important;
                         justify-content: flex-start !important;
+                        align-items: flex-start !important;
                         text-align: left !important;
                         padding: 0 !important;
                         margin: 0 !important;
@@ -1027,7 +1028,7 @@ if menu == "♻️ Leeggoedbeheer":
                     }
                     div[class*="st-key-status_click_"] button p,
                     div[data-testid="stButton"][class*="st-key-status_click_"] button p {
-                        width: 100% !important;
+                        width: auto !important;
                         text-align: left !important;
                         font-size: 16px !important;
                         font-weight: 650 !important;
@@ -1065,7 +1066,7 @@ if menu == "♻️ Leeggoedbeheer":
                                 if st.button(
                                     label,
                                     key=f"status_click_{'niet_opgehaald' if label == 'Nog niet opgehaald' else 'wacht_verwerking'}",
-                                    use_container_width=True,
+                                    use_container_width=False,
                                     type="tertiary",
                                     help=f"Toon de retourbonnen: {omschrijving.lower()}.",
                                 ):
