@@ -655,6 +655,7 @@ menu = st.sidebar.radio(
         "📤 Upload",
         "⚙️ Afdeling beheer",
         "🏷️ StoreOffice productbeheer",
+        "♻️ Leeggoedbeheer",
     ],
     label_visibility="collapsed",
 )
@@ -666,7 +667,184 @@ show_flash()
 # STOREOFFICE PRODUCTBEHEER
 # =====================
 
-if menu == "🏷️ StoreOffice productbeheer":
+if menu == "♻️ Leeggoedbeheer":
+
+    st.title("♻️ Leeggoedbeheer")
+    st.caption("Retourbonnen, ophalingen, verwerking, SST-tickets en maandelijkse verschillen.")
+
+    try:
+        leeggoed = fetch_all("leeggoed_retourbonnen")
+        categorieen = fetch_all("leeggoed_categorieen")
+    except Exception as exc:
+        st.error(f"De leeggoedtabellen konden niet worden geladen: {exc}")
+        st.stop()
+
+    if leeggoed.empty:
+        leeggoed = pd.DataFrame(columns=["id", "datum_bon", "bonnummer", "categorie", "verwacht_totaal", "gecrediteerd_bedrag", "verschil", "status", "opgehaald", "datum_opgehaald", "datum_verwerkt", "opmerkingen", "ticketnummer", "is_sst_ticket", "ticketwaarde_verwacht"])
+    for c in ["verwacht_totaal", "gecrediteerd_bedrag", "verschil", "ticketwaarde_verwacht", "aantal_stuks", "aantal_stapels"]:
+        if c in leeggoed:
+            leeggoed[c] = pd.to_numeric(leeggoed[c], errors="coerce")
+    for c in ["datum_bon", "datum_opgehaald", "datum_verwerkt"]:
+        if c in leeggoed:
+            leeggoed[c] = pd.to_datetime(leeggoed[c], errors="coerce")
+
+    tab_overzicht, tab_bonnen, tab_toevoegen, tab_maand = st.tabs(["📊 Overzicht", "🧾 Retourbonnen", "➕ Bonregel toevoegen", "📅 Maandoverzicht"])
+
+    with tab_overzicht:
+        totaal_verwacht = float(leeggoed["verwacht_totaal"].fillna(0).sum()) if not leeggoed.empty else 0
+        totaal_gecrediteerd = float(leeggoed["gecrediteerd_bedrag"].fillna(0).sum()) if not leeggoed.empty else 0
+        openstaand = totaal_verwacht - totaal_gecrediteerd
+        niet_opgehaald = int((~leeggoed["opgehaald"].fillna(False).astype(bool)).sum()) if not leeggoed.empty else 0
+        wacht_verwerking = int((leeggoed["opgehaald"].fillna(False).astype(bool) & leeggoed["datum_verwerkt"].isna()).sum()) if not leeggoed.empty else 0
+        te_laat = int((leeggoed["opgehaald"].fillna(False).astype(bool) & leeggoed["datum_verwerkt"].isna() & ((pd.Timestamp.today().normalize() - leeggoed["datum_opgehaald"]).dt.days > 8)).sum()) if not leeggoed.empty else 0
+        ticketregels = int(leeggoed["is_sst_ticket"].fillna(False).astype(bool).sum()) if not leeggoed.empty else 0
+        ticketwaarde = float(leeggoed.loc[leeggoed["is_sst_ticket"].fillna(False).astype(bool), "ticketwaarde_verwacht"].fillna(0).sum()) if not leeggoed.empty else 0
+        k1,k2,k3,k4 = st.columns(4)
+        k1.metric("Verwacht totaal", format_euro(totaal_verwacht))
+        k2.metric("Gecrediteerd", format_euro(totaal_gecrediteerd))
+        k3.metric("Verschil verwacht - krediet", format_euro(openstaand))
+        k4.metric("Retourbonregels", f"{len(leeggoed)}")
+        k5,k6,k7,k8 = st.columns(4)
+        k5.metric("Nog niet opgehaald", niet_opgehaald)
+        k6.metric("Wacht op verwerking", wacht_verwerking)
+        k7.metric("Meer dan 8 dagen", te_laat)
+        k8.metric("SST-ticketregels", ticketregels, help=f"Verwachte ticketwaarde: {format_euro(ticketwaarde)}")
+        st.divider()
+        st.subheader("SST-tickets")
+        st.metric("Totale verwachte waarde SST-tickets", format_euro(ticketwaarde))
+        if not leeggoed.empty:
+            tickets = leeggoed[leeggoed["is_sst_ticket"].fillna(False).astype(bool)]
+            if not tickets.empty:
+                st.dataframe(tickets[[c for c in ["datum_bon", "bonnummer", "categorie", "ticketnummer", "ticketwaarde_verwacht", "opmerkingen"] if c in tickets]].rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "ticketnummer":"Ticketnummer", "ticketwaarde_verwacht":"Ticketwaarde verwacht", "opmerkingen":"Opmerkingen"}), use_container_width=True, hide_index=True)
+            else:
+                st.info("Er zijn nog geen SST-ticketregels aangeduid.")
+
+    with tab_bonnen:
+        st.subheader("Historische en actuele retourbonregels")
+        if not leeggoed.empty:
+            zoek = st.text_input("Zoek op bonnummer, categorie of ticketnummer", key="leeggoed_zoek")
+            view = leeggoed.copy()
+            if zoek.strip():
+                mask = pd.Series(False, index=view.index)
+                for col in ["bonnummer", "categorie", "ticketnummer", "opmerkingen"]:
+                    if col in view:
+                        mask |= view[col].fillna("").astype(str).str.contains(zoek.strip(), case=False, regex=False)
+                view = view[mask]
+            toon = [c for c in ["datum_bon", "bonnummer", "categorie", "aantal_stuks", "verwacht_totaal", "opgehaald", "datum_opgehaald", "datum_verwerkt", "gecrediteerd_bedrag", "verschil", "status", "ticketnummer"] if c in view]
+            display = view[toon].copy().rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "aantal_stuks":"Aantal stuks", "verwacht_totaal":"Verwacht", "opgehaald":"Opgehaald", "datum_opgehaald":"Datum opgehaald", "datum_verwerkt":"Datum verwerkt", "gecrediteerd_bedrag":"Gecrediteerd", "verschil":"Verschil", "status":"Status", "ticketnummer":"SST-ticket"})
+            st.dataframe(display, use_container_width=True, hide_index=True)
+            st.caption(f"{len(view)} van {len(leeggoed)} retourbonregels")
+            st.subheader("Retourbon verwerken / bijwerken")
+            opties = view["id"].dropna().tolist() if "id" in view else []
+            if opties:
+                gekozen_id = st.selectbox("Selecteer retourbonregel (database-ID)", opties, format_func=lambda x: f"ID {x} · bon {view.loc[view['id']==x, 'bonnummer'].iloc[0]} · {view.loc[view['id']==x, 'categorie'].iloc[0]}")
+                rij = view[view["id"] == gekozen_id].iloc[0]
+                with st.form("leeggoed_update_form"):
+                    opgehaald_n = st.checkbox("Opgehaald?", value=bool(rij.get("opgehaald", False)))
+                    datum_op = st.date_input("Datum opgehaald", value=rij["datum_opgehaald"].date() if pd.notna(rij.get("datum_opgehaald")) else datetime.date.today())
+                    verwerkt_n = st.checkbox("Verwerkt / gecrediteerd?", value=pd.notna(rij.get("datum_verwerkt")))
+                    datum_ver = st.date_input("Datum verwerkt", value=rij["datum_verwerkt"].date() if pd.notna(rij.get("datum_verwerkt")) else datetime.date.today())
+                    bestaand_aantal = rij.get("verwerkt_aantal_bakken")
+                    bestaand_aantal = int(bestaand_aantal) if pd.notna(bestaand_aantal) else 0
+                    bestaand_krediet = rij.get("gecrediteerd_bedrag")
+                    bestaand_krediet = float(bestaand_krediet) if pd.notna(bestaand_krediet) else 0.0
+                    aantal_verwerkt = st.number_input("Verwerkt aantal bakken", min_value=0, step=1, value=bestaand_aantal)
+                    krediet = st.number_input("Gecrediteerd bedrag (€)", min_value=0.0, step=0.01, value=bestaand_krediet)
+                    notitie = st.text_input("Opmerkingen", value=str(rij.get("opmerkingen") or ""))
+                    ticket = st.checkbox("SST-ticket", value=bool(rij.get("is_sst_ticket", False)))
+                    ticketnr = st.text_input("Ticketnummer", value=str(rij.get("ticketnummer") or ""))
+                    bestaand_ticketbedrag = rij.get("ticketwaarde_verwacht")
+                    bestaand_ticketbedrag = float(bestaand_ticketbedrag) if pd.notna(bestaand_ticketbedrag) else 0.0
+                    ticketbedrag = st.number_input("Verwachte ticketwaarde (€)", min_value=0.0, step=0.01, value=bestaand_ticketbedrag)
+                    save = st.form_submit_button("Wijzigingen opslaan", type="primary")
+                if save:
+                    if verwerkt_n:
+                        status_n = "Afgesloten" if abs(float(rij.get("verwacht_totaal") or 0) - float(krediet)) < 0.01 else "Verschil controleren"
+                    elif opgehaald_n:
+                        status_n = "Te laat - meer dan 8 dagen" if (datetime.date.today() - datum_op).days > 8 else "Wacht op verwerking"
+                    else:
+                        status_n = "Nog niet opgehaald"
+                    update = {"opgehaald": opgehaald_n, "datum_opgehaald": datum_op.isoformat() if opgehaald_n else None, "datum_verwerkt": datum_ver.isoformat() if verwerkt_n else None, "verwerkt_aantal_bakken": int(aantal_verwerkt), "gecrediteerd_bedrag": float(krediet) if verwerkt_n else None, "verschil": round(float(rij.get("verwacht_totaal") or 0) - float(krediet), 2) if verwerkt_n else None, "opmerkingen": notitie, "is_sst_ticket": ticket, "ticketnummer": ticketnr or None, "ticketwaarde_verwacht": float(ticketbedrag) if ticket else 0, "status": status_n}
+                    try:
+                        get_supabase().table("leeggoed_retourbonnen").update(update).eq("id", int(gekozen_id)).eq("store_id", STORE_ID).execute()
+                        st.cache_data.clear()
+                        st.success("Retourbonregel bijgewerkt.")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Opslaan mislukt: {exc}")
+        else:
+            st.info("Er zijn nog geen retourbonregels.")
+
+    with tab_toevoegen:
+        st.subheader("Nieuwe retourbonregel")
+        if categorieen.empty:
+            st.error("Geen categorieën gevonden in leeggoed_categorieen.")
+        else:
+            cats = categorieen[categorieen["actief"].fillna(True).astype(bool)].copy()
+            cat_namen = cats["categorie"].tolist()
+            with st.form("leeggoed_nieuwe_regel"):
+                datum_bon = st.date_input("Datum bon", value=datetime.date.today())
+                bonnummer = st.text_input("Bonnummer")
+                categorie = st.selectbox("Categorie", cat_namen)
+                cat = cats[cats["categorie"] == categorie].iloc[0]
+                stapels = json.loads(cat["stapelgroottes"]) if isinstance(cat["stapelgroottes"], str) else (cat["stapelgroottes"] or [])
+                if categorie == "FR&GR groen":
+                    per_stapel = st.selectbox("Bakken per stapel", stapels or [60,120,240])
+                else:
+                    per_stapel = int(stapels[0]) if stapels else 1
+                    st.caption(f"Stapelgrootte: {per_stapel} stuks")
+                aantal_stapels = st.number_input("Aantal stapels", min_value=0.0, step=1.0, value=1.0)
+                extra_dollys = st.number_input("Extra dolly's (naast inbegrepen dolly's)", min_value=0.0, step=1.0, value=0.0)
+                europallets = st.number_input("Aantal europallets", min_value=0.0, step=1.0, value=0.0)
+                opgehaald_nieuw = st.checkbox("Al opgehaald?")
+                datum_op_nieuw = st.date_input("Datum opgehaald", value=datetime.date.today())
+                sst_nieuw = st.checkbox("SST-ticketregel")
+                ticketnr_nieuw = st.text_input("SST-ticketnummer")
+                opmerkingen_nieuw = st.text_input("Opmerkingen")
+                toevoegen = st.form_submit_button("Retourbonregel toevoegen", type="primary")
+            if toevoegen:
+                if not bonnummer.strip():
+                    st.error("Vul eerst een bonnummer in.")
+                elif aantal_stapels <= 0:
+                    st.error("Het aantal stapels moet groter zijn dan nul.")
+                else:
+                    stuks = int(per_stapel * aantal_stapels)
+                    prijs = float(cat["waarde_per_stuk"])
+                    bedrag = round(stuks * prijs, 2)
+                    inbegrepen_dolly = float(aantal_stapels) if bool(cat["dolly_per_volledige_stapel"]) else 0
+                    waarde_dolly = float(cat["waarde_dolly"])
+                    dolly_bedrag = round((inbegrepen_dolly + extra_dollys) * waarde_dolly, 2)
+                    waarde_pallet = float(cat.get("waarde_europallet", 12) or 0)
+                    pallet_bedrag = round(europallets * waarde_pallet, 2)
+                    verwacht = round(bedrag + dolly_bedrag + pallet_bedrag, 2)
+                    record = {"store_id": STORE_ID, "datum_bon": datum_bon.isoformat(), "bonnummer": bonnummer.strip(), "categorie": categorie, "bakken_per_stapel": int(per_stapel), "aantal_stapels": float(aantal_stapels), "aantal_stuks": stuks, "waarde_per_stuk": prijs, "bedrag_stuks": bedrag, "aantal_extra_dollys": float(extra_dollys), "waarde_extra_dollys": dolly_bedrag, "aantal_europallets": float(europallets), "waarde_europallets": pallet_bedrag, "verwacht_totaal": verwacht, "opgehaald": bool(opgehaald_nieuw), "datum_opgehaald": datum_op_nieuw.isoformat() if opgehaald_nieuw else None, "status": "Wacht op verwerking" if opgehaald_nieuw else "Nog niet opgehaald", "opmerkingen": opmerkingen_nieuw, "ticketnummer": ticketnr_nieuw or None, "is_sst_ticket": bool(sst_nieuw), "ticketwaarde_verwacht": verwacht if sst_nieuw else 0, "bron": "app"}
+                    try:
+                        get_supabase().table("leeggoed_retourbonnen").insert(record).execute()
+                        st.cache_data.clear()
+                        st.success(f"Retourbonregel toegevoegd. Verwacht totaal: {format_euro(verwacht)}")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Toevoegen mislukt: {exc}")
+
+    with tab_maand:
+        st.subheader("Maandoverzicht")
+        if not leeggoed.empty:
+            maand = leeggoed.dropna(subset=["datum_bon"]).copy()
+            maand["Maand"] = maand["datum_bon"].dt.to_period("M").astype(str)
+            overzicht = maand.groupby("Maand").agg(
+                **{"Totaal verwacht": ("verwacht_totaal", "sum"),
+                   "Totaal gecrediteerd": ("gecrediteerd_bedrag", "sum"),
+                   "Aantal retourbonregels": ("id", "count")}
+            ).reset_index()
+            overzicht["Openstaand verschil"] = overzicht["Totaal verwacht"] - overzicht["Totaal gecrediteerd"].fillna(0)
+            if "is_sst_ticket" in maand:
+                ticketmaand = maand[maand["is_sst_ticket"].fillna(False).astype(bool)].groupby("Maand")["ticketwaarde_verwacht"].sum()
+                overzicht["Ticketwaarde verwacht"] = overzicht["Maand"].map(ticketmaand).fillna(0)
+            st.dataframe(overzicht, use_container_width=True, hide_index=True, column_config={c: st.column_config.NumberColumn(format="€ %.2f") for c in ["Totaal verwacht", "Totaal gecrediteerd", "Openstaand verschil", "Ticketwaarde verwacht"] if c in overzicht})
+        else:
+            st.info("Er zijn nog geen gegevens om per maand te tonen.")
+
+elif menu == "🏷️ StoreOffice productbeheer":
 
     st.title("🏷️ StoreOffice – Productbeheer")
     st.write(
