@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v26 - doorklikken op retourstatus"
+APP_VERSION = "v27 - statuskaarten behouden"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1002,39 +1002,69 @@ if menu == "♻️ Leeggoedbeheer":
                     ("Wacht op verwerking", "#E3A23B", "Opgehaald, maar nog niet verwerkt"),
                     ("Verwerkt", "#268F79", "Verwerking geregistreerd"),
                 ]
+                # Behoud de oorspronkelijke statuskaart-look, maar maak de twee
+                # openstaande kaarten aanklikbaar via een transparante knop.
+                st.markdown(
+                    """
+                    <style>
+                    div[class*="st-key-status_click_"] button {
+                        width: 100%;
+                        min-height: 68px;
+                        text-align: left;
+                        justify-content: flex-start;
+                        white-space: pre-wrap;
+                        background: transparent;
+                        border: 0;
+                        box-shadow: none;
+                        padding: 0;
+                    }
+                    div[class*="st-key-status_click_"] button:hover {
+                        background: rgba(128,128,128,.06);
+                        border: 0;
+                        color: inherit;
+                    }
+                    </style>
+                    """,
+                    unsafe_allow_html=True,
+                )
                 for label, kleur, omschrijving in status_items:
                     aantal = int(status_totaal.get(label, 0))
                     percentage = (aantal / totaal_regels * 100) if totaal_regels else 0
 
-                    # Alleen de twee openstaande statussen zijn aanklikbaar.
-                    if label in ["Nog niet opgehaald", "Wacht op verwerking"]:
-                        knoptekst = f"{label}  ·  {aantal} bonnen  ·  {percentage:.1f}%"
-                        if st.button(
-                            knoptekst,
-                            key=f"status_detail_{label}",
-                            use_container_width=True,
-                            help=f"Toon de retourbonnen: {omschrijving.lower()}.",
-                        ):
-                            st.session_state["leeggoed_status_detail"] = label
-                    else:
-                        st.markdown(
-                            f"""
-                            <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;margin:8px 0;border:1px solid rgba(128,128,128,.18);border-radius:12px;min-height:70px;box-sizing:border-box;">
-                              <div style="display:flex;align-items:center;gap:12px;">
-                                <div style="width:8px;height:36px;border-radius:8px;background:{kleur};flex-shrink:0;"></div>
-                                <div>
-                                  <div style="font-weight:650;">{label}</div>
-                                  <div style="font-size:12px;color:gray;">{omschrijving}</div>
+                    with st.container(border=True):
+                        kaart_links, kaart_rechts = st.columns([5, 1])
+                        with kaart_links:
+                            if label in ["Nog niet opgehaald", "Wacht op verwerking"]:
+                                if st.button(
+                                    f"{label}\\n{omschrijving}",
+                                    key=f"status_click_{'niet_opgehaald' if label == 'Nog niet opgehaald' else 'wacht_verwerking'}",
+                                    use_container_width=True,
+                                    help=f"Toon de retourbonnen: {omschrijving.lower()}.",
+                                ):
+                                    st.session_state["leeggoed_status_detail"] = label
+                            else:
+                                st.markdown(
+                                    f"""
+                                    <div style="display:flex;align-items:center;gap:12px;min-height:68px;padding:4px 0;">
+                                      <div style="width:8px;height:36px;border-radius:8px;background:{kleur};flex-shrink:0;"></div>
+                                      <div>
+                                        <div style="font-weight:650;">{label}</div>
+                                        <div style="font-size:12px;color:gray;">{omschrijving}</div>
+                                      </div>
+                                    </div>
+                                    """,
+                                    unsafe_allow_html=True,
+                                )
+                        with kaart_rechts:
+                            st.markdown(
+                                f"""
+                                <div style="text-align:right;padding:8px 0;min-height:60px;">
+                                  <div style="font-size:22px;font-weight:700;">{aantal}</div>
+                                  <div style="font-size:12px;color:gray;">{percentage:.1f}%</div>
                                 </div>
-                              </div>
-                              <div style="text-align:right;min-width:58px;">
-                                <div style="font-size:22px;font-weight:700;">{aantal}</div>
-                                <div style="font-size:12px;color:gray;">{percentage:.1f}%</div>
-                              </div>
-                            </div>
-                            """,
-                            unsafe_allow_html=True,
-                        )
+                                """,
+                                unsafe_allow_html=True,
+                            )
 
             # Detailweergave verschijnt wanneer een openstaande status wordt aangeklikt.
             geselecteerde_status = st.session_state.get("leeggoed_status_detail")
