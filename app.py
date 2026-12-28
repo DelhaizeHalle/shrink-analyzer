@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v21 - moderne leeggoedgrafieken"
+APP_VERSION = "v22 - Delhaize Halle Management"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -570,8 +570,8 @@ def render_branding():
     st.sidebar.markdown(
         """
         <div style="text-align:center; margin-top:-10px; margin-bottom:20px;">
-            <div style="font-size:18px; font-weight:700;">SHRINK ANALYZER</div>
-            <div style="font-size:12px; color:#777;">DELHAIZE HALLE</div>
+            <div style="font-size:18px; font-weight:700;">DELHAIZE HALLE</div>
+            <div style="font-size:12px; color:#777;">MANAGEMENT</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -646,26 +646,122 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.sidebar.markdown("### NAVIGATIE")
-menu = st.sidebar.radio(
-    "Navigatie",
-    [
-        "📊 Dashboard",
-        "📦 Product analyse (PRO)",
-        "📑 Rapport",
-        "➕ Data invoeren",
-        "📤 Upload",
-        "⚙️ Afdeling beheer",
-        "🏷️ StoreOffice productbeheer",
-        "♻️ Leeggoedbeheer",
-    ],
+st.sidebar.markdown("### MODULE")
+module = st.sidebar.radio(
+    "Kies een module",
+    ["🏠 Startpagina", "📉 Shrink Analyzer", "♻️ Leeggoedbeheer"],
+    key="management_module",
     label_visibility="collapsed",
 )
 
+shrink_menu_items = [
+    "📊 Dashboard",
+    "📦 Product analyse (PRO)",
+    "📑 Rapport",
+    "➕ Data invoeren",
+    "📤 Upload",
+    "⚙️ Afdeling beheer",
+    "🏷️ StoreOffice productbeheer",
+]
+
+if module == "🏠 Startpagina":
+    menu = "🏠 Startpagina"
+elif module == "♻️ Leeggoedbeheer":
+    menu = "♻️ Leeggoedbeheer"
+else:
+    st.sidebar.markdown("### SHRINK NAVIGATIE")
+    menu = st.sidebar.radio(
+        "Shrink navigatie",
+        shrink_menu_items,
+        key="shrink_module_navigation",
+        label_visibility="collapsed",
+    )
+
+if module != "🏠 Startpagina":
+    if st.sidebar.button("↩ Terug naar startpagina", use_container_width=True):
+        st.session_state["management_module"] = "🏠 Startpagina"
+        st.rerun()
+
 show_flash()
+st.sidebar.caption(f"Management {APP_VERSION}")
 
 
 # =====================
+# =====================
+# MANAGEMENT STARTPAGINA
+# =====================
+
+if menu == "🏠 Startpagina":
+    st.title("Delhaize Halle Management")
+    st.caption("Centraal overzicht voor het beheer en de opvolging van de winkel.")
+    st.caption(f"App-versie: {APP_VERSION}")
+
+    st.markdown(
+        """
+        <style>
+        .module-card {
+            border: 1px solid rgba(128,128,128,.22);
+            border-radius: 18px;
+            padding: 22px;
+            min-height: 220px;
+            background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(246,248,249,.96));
+            box-shadow: 0 5px 18px rgba(20,35,45,.05);
+        }
+        .module-icon { font-size: 38px; margin-bottom: 12px; }
+        .module-title { font-size: 23px; font-weight: 750; margin-bottom: 8px; color: #20252b; }
+        .module-description { font-size: 14px; line-height: 1.55; color: #69727c; min-height: 64px; }
+        .module-tag { display:inline-block; margin-top:12px; padding:5px 10px; border-radius:20px; background:#e8f4ef; color:#18765f; font-size:12px; font-weight:650; }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.markdown(
+            """
+            <div class="module-card">
+              <div class="module-icon">📉</div>
+              <div class="module-title">Shrink Analyzer</div>
+              <div class="module-description">
+                Volg derving, omzet, afdelingen, producten en trends.
+                Analyseer waar verliezen ontstaan en waar bijsturing nodig is.
+              </div>
+              <span class="module-tag">DERVING & ANALYSE</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("Open Shrink Analyzer  →", key="open_shrink_module", use_container_width=True, type="primary"):
+            st.session_state["management_module"] = "📉 Shrink Analyzer"
+            st.rerun()
+
+    with right:
+        st.markdown(
+            """
+            <div class="module-card">
+              <div class="module-icon">♻️</div>
+              <div class="module-title">Leeggoedbeheer</div>
+              <div class="module-description">
+                Beheer retourbonnen, ophalingen, verwerking, terugbetalingen
+                en SST-tickets vanuit één duidelijk overzicht.
+              </div>
+              <span class="module-tag">RETOUR & CREDITERING</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("Open Leeggoedbeheer  →", key="open_leeggoed_module", use_container_width=True, type="primary"):
+            st.session_state["management_module"] = "♻️ Leeggoedbeheer"
+            st.rerun()
+
+    st.divider()
+    st.markdown("#### Eén platform, twee afzonderlijke modules")
+    st.caption(
+        "Shrink en Leeggoed gebruiken hun eigen gegevens en bestaande Supabase-tabellen. "
+        "Je kunt beide onderdelen onafhankelijk beheren en later uitbreiden."
+    )
+
 # STOREOFFICE PRODUCTBEHEER
 # =====================
 
