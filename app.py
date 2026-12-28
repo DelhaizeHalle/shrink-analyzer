@@ -22,7 +22,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v18 - dynamische categorieën · datums zonder uur"
+APP_VERSION = "v19 - eenvoudiger leeggoedbeheer"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -690,6 +690,14 @@ if menu == "♻️ Leeggoedbeheer":
         if c in leeggoed:
             leeggoed[c] = pd.to_datetime(leeggoed[c], errors="coerce")
 
+    # Recentste retourbonnen eerst in alle overzichten en selectielijsten.
+    if "datum_bon" in leeggoed:
+        leeggoed = leeggoed.sort_values(
+            ["datum_bon", "id"] if "id" in leeggoed.columns else ["datum_bon"],
+            ascending=False,
+            na_position="last",
+        ).reset_index(drop=True)
+
     tab_overzicht, tab_bonnen, tab_toevoegen, tab_maand = st.tabs(["📊 Overzicht", "🧾 Retourbonnen", "➕ Bonregel toevoegen", "📅 Maandoverzicht"])
 
     with tab_overzicht:
@@ -715,7 +723,9 @@ if menu == "♻️ Leeggoedbeheer":
         st.subheader("SST-tickets")
         st.metric("Totale verwachte waarde SST-tickets", format_euro(ticketwaarde))
         if not leeggoed.empty:
-            tickets = leeggoed[leeggoed["is_sst_ticket"].fillna(False).astype(bool)]
+            tickets = leeggoed[leeggoed["is_sst_ticket"].fillna(False).astype(bool)].copy()
+            if "datum_bon" in tickets:
+                tickets = tickets.sort_values("datum_bon", ascending=False, na_position="last")
             if not tickets.empty:
                 ticket_display = tickets[[c for c in ["datum_bon", "bonnummer", "categorie", "ticketnummer", "ticketwaarde_verwacht", "opmerkingen"] if c in tickets]].copy()
                 if "datum_bon" in ticket_display:
@@ -753,13 +763,19 @@ if menu == "♻️ Leeggoedbeheer":
                     datum_op = st.date_input("Datum opgehaald", value=rij["datum_opgehaald"].date() if pd.notna(rij.get("datum_opgehaald")) else datetime.date.today())
                     verwerkt_n = st.checkbox("Verwerkt / gecrediteerd?", value=pd.notna(rij.get("datum_verwerkt")))
                     datum_ver = st.date_input("Datum verwerkt", value=rij["datum_verwerkt"].date() if pd.notna(rij.get("datum_verwerkt")) else datetime.date.today())
+                    verwacht_aantal = int(rij.get("aantal_stuks") or 0)
+                    verwacht_bedrag = float(rij.get("verwacht_totaal") or 0)
                     bestaand_aantal = rij.get("verwerkt_aantal_bakken")
-                    bestaand_aantal = int(bestaand_aantal) if pd.notna(bestaand_aantal) else 0
+                    bestaand_aantal = int(bestaand_aantal) if pd.notna(bestaand_aantal) else verwacht_aantal
                     bestaand_krediet = rij.get("gecrediteerd_bedrag")
-                    bestaand_krediet = float(bestaand_krediet) if pd.notna(bestaand_krediet) else 0.0
+                    bestaand_krediet = float(bestaand_krediet) if pd.notna(bestaand_krediet) else verwacht_bedrag
+                    st.caption(
+                        f"Standaard wordt {verwacht_aantal} bakken en {format_euro(verwacht_bedrag)} "
+                        "ingevuld. Pas dit alleen aan als de verwerking afwijkt."
+                    )
                     aantal_verwerkt = st.number_input("Verwerkt aantal bakken", min_value=0, step=1, value=bestaand_aantal)
                     krediet = st.number_input("Gecrediteerd bedrag (€)", min_value=0.0, step=0.01, value=bestaand_krediet)
-                    notitie = st.text_input("Opmerkingen", value=str(rij.get("opmerkingen") or ""))
+                    notitie = st.text_input("Opmerkingen", value="" if pd.isna(rij.get("opmerkingen")) else str(rij.get("opmerkingen")))
                     ticket = st.checkbox("SST-ticket", value=bool(rij.get("is_sst_ticket", False)))
                     ticketnr = st.text_input("Ticketnummer", value=str(rij.get("ticketnummer") or ""))
                     bestaand_ticketbedrag = rij.get("ticketwaarde_verwacht")
@@ -894,6 +910,7 @@ if menu == "♻️ Leeggoedbeheer":
                    "Aantal retourbonregels": ("id", "count")}
             ).reset_index()
             overzicht["Openstaand verschil"] = overzicht["Totaal verwacht"] - overzicht["Totaal gecrediteerd"].fillna(0)
+            overzicht = overzicht.sort_values("Maand", ascending=False)
             if "is_sst_ticket" in maand:
                 ticketmaand = maand[maand["is_sst_ticket"].fillna(False).astype(bool)].groupby("Maand")["ticketwaarde_verwacht"].sum()
                 overzicht["Ticketwaarde verwacht"] = overzicht["Maand"].map(ticketmaand).fillna(0)
