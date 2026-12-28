@@ -22,7 +22,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v19 - eenvoudiger leeggoedbeheer"
+APP_VERSION = "v20 - leeggoed dashboard en SST-tab"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -698,7 +698,7 @@ if menu == "♻️ Leeggoedbeheer":
             na_position="last",
         ).reset_index(drop=True)
 
-    tab_overzicht, tab_bonnen, tab_toevoegen, tab_maand = st.tabs(["📊 Overzicht", "🧾 Retourbonnen", "➕ Bonregel toevoegen", "📅 Maandoverzicht"])
+    tab_overzicht, tab_bonnen, tab_toevoegen, tab_sst, tab_maand = st.tabs(["📊 Overzicht", "🧾 Retourbonnen", "➕ Bonregel toevoegen", "🎫 SST-tickets", "📅 Maandoverzicht"])
 
     with tab_overzicht:
         totaal_verwacht = float(leeggoed["verwacht_totaal"].fillna(0).sum()) if not leeggoed.empty else 0
@@ -720,19 +720,63 @@ if menu == "♻️ Leeggoedbeheer":
         k7.metric("Meer dan 8 dagen", te_laat)
         k8.metric("SST-ticketregels", ticketregels, help=f"Verwachte ticketwaarde: {format_euro(ticketwaarde)}")
         st.divider()
-        st.subheader("SST-tickets")
-        st.metric("Totale verwachte waarde SST-tickets", format_euro(ticketwaarde))
+        st.subheader("Leeggoed in cijfers")
         if not leeggoed.empty:
-            tickets = leeggoed[leeggoed["is_sst_ticket"].fillna(False).astype(bool)].copy()
-            if "datum_bon" in tickets:
-                tickets = tickets.sort_values("datum_bon", ascending=False, na_position="last")
-            if not tickets.empty:
-                ticket_display = tickets[[c for c in ["datum_bon", "bonnummer", "categorie", "ticketnummer", "ticketwaarde_verwacht", "opmerkingen"] if c in tickets]].copy()
-                if "datum_bon" in ticket_display:
-                    ticket_display["datum_bon"] = pd.to_datetime(ticket_display["datum_bon"], errors="coerce").dt.strftime("%d/%m/%Y")
-                st.dataframe(ticket_display.rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "ticketnummer":"Ticketnummer", "ticketwaarde_verwacht":"Ticketwaarde verwacht", "opmerkingen":"Opmerkingen"}), use_container_width=True, hide_index=True)
-            else:
-                st.info("Er zijn nog geen SST-ticketregels aangeduid.")
+            chart_data = leeggoed.copy()
+            chart_data["aantal_stuks"] = pd.to_numeric(chart_data.get("aantal_stuks"), errors="coerce").fillna(0)
+            chart_data["verwacht_totaal"] = pd.to_numeric(chart_data.get("verwacht_totaal"), errors="coerce").fillna(0)
+            chart_data["gecrediteerd_bedrag"] = pd.to_numeric(chart_data.get("gecrediteerd_bedrag"), errors="coerce").fillna(0)
+            chart_data["is_verwerkt"] = chart_data.get("datum_verwerkt", pd.Series(pd.NaT, index=chart_data.index)).notna()
+            chart_data["nog_te_vergoeden"] = ~chart_data["is_verwerkt"]
+
+            links, rechts = st.columns(2)
+            with links:
+                st.markdown("**Aantal bakken per categorie**")
+                bakken_per_categorie = (
+                    chart_data.groupby("categorie", dropna=False)["aantal_stuks"]
+                    .sum().sort_values(ascending=False).rename("Aantal bakken")
+                )
+                st.bar_chart(bakken_per_categorie, use_container_width=True)
+            with rechts:
+                st.markdown("**Nog te verwerken bedrag per categorie**")
+                open_per_categorie = (
+                    chart_data[chart_data["nog_te_vergoeden"]]
+                    .groupby("categorie", dropna=False)["verwacht_totaal"]
+                    .sum().sort_values(ascending=False).rename("Openstaand bedrag (€)")
+                )
+                if open_per_categorie.empty:
+                    st.success("Alle retourbonnen zijn verwerkt.")
+                else:
+                    st.bar_chart(open_per_categorie, use_container_width=True)
+
+            st.markdown("**Status van de retourbonnen**")
+            status_data = pd.DataFrame({
+                "Status": ["Nog niet opgehaald", "Wacht op verwerking", "Verwerkt"],
+                "Aantal": [
+                    niet_opgehaald,
+                    wacht_verwerking,
+                    int(chart_data["is_verwerkt"].sum()),
+                ],
+            }).set_index("Status")
+            st.bar_chart(status_data, use_container_width=True)
+        else:
+            st.info("Zodra je retourbonnen toevoegt, verschijnen hier de grafieken.")
+
+    with tab_sst:
+        st.subheader("SST-ticketopvolging")
+        st.caption("Overzicht van retourbonnen waarvoor een SST-ticket werd aangemaakt wegens een scanprobleem.")
+        st.metric("Totale verwachte waarde SST-tickets", format_euro(ticketwaarde))
+        tickets = leeggoed[leeggoed["is_sst_ticket"].fillna(False).astype(bool)].copy() if not leeggoed.empty else pd.DataFrame()
+        if not tickets.empty:
+            tickets = tickets.sort_values("datum_bon", ascending=False, na_position="last")
+            ticket_display = tickets[[c for c in ["datum_bon", "bonnummer", "categorie", "ticketnummer", "ticketwaarde_verwacht", "opmerkingen"] if c in tickets]].copy()
+            if "datum_bon" in ticket_display:
+                ticket_display["datum_bon"] = pd.to_datetime(ticket_display["datum_bon"], errors="coerce").dt.strftime("%d/%m/%Y")
+            ticket_display = ticket_display.rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "ticketnummer":"Ticketnummer", "ticketwaarde_verwacht":"Verwachte ticketwaarde", "opmerkingen":"Opmerkingen"})
+            st.dataframe(ticket_display, use_container_width=True, hide_index=True)
+            st.caption(f"{len(tickets)} SST-ticketregels")
+        else:
+            st.success("Er zijn momenteel geen SST-ticketregels.")
 
     with tab_bonnen:
         st.subheader("Historische en actuele retourbonregels")
