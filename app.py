@@ -13,6 +13,7 @@ from io import BytesIO
 
 import numpy as np
 import pandas as pd
+import altair as alt
 import streamlit as st
 from openai import OpenAI
 from supabase import create_client
@@ -22,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v20 - leeggoed dashboard en SST-tab"
+APP_VERSION = "v21 - moderne leeggoedgrafieken"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -721,44 +722,149 @@ if menu == "♻️ Leeggoedbeheer":
         k8.metric("SST-ticketregels", ticketregels, help=f"Verwachte ticketwaarde: {format_euro(ticketwaarde)}")
         st.divider()
         st.subheader("Leeggoed in cijfers")
+        st.caption("Een visueel overzicht van de aantallen, openstaande bedragen en verwerkingsstatus.")
+
         if not leeggoed.empty:
             chart_data = leeggoed.copy()
-            chart_data["aantal_stuks"] = pd.to_numeric(chart_data.get("aantal_stuks"), errors="coerce").fillna(0)
-            chart_data["verwacht_totaal"] = pd.to_numeric(chart_data.get("verwacht_totaal"), errors="coerce").fillna(0)
-            chart_data["gecrediteerd_bedrag"] = pd.to_numeric(chart_data.get("gecrediteerd_bedrag"), errors="coerce").fillna(0)
-            chart_data["is_verwerkt"] = chart_data.get("datum_verwerkt", pd.Series(pd.NaT, index=chart_data.index)).notna()
-            chart_data["nog_te_vergoeden"] = ~chart_data["is_verwerkt"]
+            chart_data["aantal_stuks"] = to_num(chart_data["aantal_stuks"])
+            chart_data["verwacht_totaal"] = to_num(chart_data["verwacht_totaal"])
+            chart_data["gecrediteerd_bedrag"] = to_num(chart_data["gecrediteerd_bedrag"])
+            chart_data["is_verwerkt"] = chart_data.get(
+                "datum_verwerkt", pd.Series(pd.NaT, index=chart_data.index)
+            ).notna()
+            chart_data["is_opgehaald"] = chart_data.get(
+                "opgehaald", pd.Series(False, index=chart_data.index)
+            ).fillna(False).astype(bool)
 
-            links, rechts = st.columns(2)
-            with links:
-                st.markdown("**Aantal bakken per categorie**")
-                bakken_per_categorie = (
-                    chart_data.groupby("categorie", dropna=False)["aantal_stuks"]
-                    .sum().sort_values(ascending=False).rename("Aantal bakken")
-                )
-                st.bar_chart(bakken_per_categorie, use_container_width=True)
-            with rechts:
-                st.markdown("**Nog te verwerken bedrag per categorie**")
-                open_per_categorie = (
-                    chart_data[chart_data["nog_te_vergoeden"]]
-                    .groupby("categorie", dropna=False)["verwacht_totaal"]
-                    .sum().sort_values(ascending=False).rename("Openstaand bedrag (€)")
-                )
-                if open_per_categorie.empty:
-                    st.success("Alle retourbonnen zijn verwerkt.")
-                else:
-                    st.bar_chart(open_per_categorie, use_container_width=True)
-
-            st.markdown("**Status van de retourbonnen**")
-            status_data = pd.DataFrame({
+            # Samenvattingen voor de grafieken
+            bakken_cat = (
+                chart_data.groupby("categorie", dropna=False)["aantal_stuks"]
+                .sum().reset_index(name="Aantal bakken")
+                .sort_values("Aantal bakken", ascending=True)
+            )
+            open_cat = (
+                chart_data[~chart_data["is_verwerkt"]]
+                .groupby("categorie", dropna=False)["verwacht_totaal"]
+                .sum().reset_index(name="Openstaand bedrag")
+                .sort_values("Openstaand bedrag", ascending=True)
+            )
+            status_df = pd.DataFrame({
                 "Status": ["Nog niet opgehaald", "Wacht op verwerking", "Verwerkt"],
                 "Aantal": [
-                    niet_opgehaald,
-                    wacht_verwerking,
+                    int((~chart_data["is_opgehaald"]).sum()),
+                    int((chart_data["is_opgehaald"] & ~chart_data["is_verwerkt"]).sum()),
                     int(chart_data["is_verwerkt"].sum()),
                 ],
-            }).set_index("Status")
-            st.bar_chart(status_data, use_container_width=True)
+            })
+            status_df = status_df[status_df["Aantal"] > 0]
+
+            chart_left, chart_right = st.columns([1.15, 1])
+            with chart_left:
+                st.markdown("#### 📦 Bakken per categorie")
+                if not bakken_cat.empty:
+                    bars = (
+                        alt.Chart(bakken_cat)
+                        .mark_bar(cornerRadiusEnd=7, height=25)
+                        .encode(
+                            x=alt.X("Aantal bakken:Q", title="Aantal bakken", axis=alt.Axis(grid=True, tickMinStep=1)),
+                            y=alt.Y("categorie:N", sort="-x", title=None, axis=alt.Axis(labelLimit=180)),
+                            color=alt.value("#268F79"),
+                            tooltip=[
+                                alt.Tooltip("categorie:N", title="Categorie"),
+                                alt.Tooltip("Aantal bakken:Q", title="Aantal bakken", format=",.0f"),
+                            ],
+                        )
+                        .properties(height=max(190, 38 * len(bakken_cat)))
+                    )
+                    st.altair_chart(
+                        bars.configure_view(strokeOpacity=0)
+                        .configure_axis(labelFontSize=12, titleFontSize=12, gridColor="#E9EDF2")
+                        .configure_axisY(domain=False, ticks=False)
+                        .configure(background="transparent"),
+                        use_container_width=True,
+                    )
+
+            with chart_right:
+                st.markdown("#### 💶 Nog te crediteren per categorie")
+                if not open_cat.empty and float(open_cat["Openstaand bedrag"].sum()) > 0:
+                    open_bars = (
+                        alt.Chart(open_cat)
+                        .mark_bar(cornerRadiusEnd=7, height=25)
+                        .encode(
+                            x=alt.X("Openstaand bedrag:Q", title="Verwacht bedrag (€)", axis=alt.Axis(format="€,.0f", grid=True)),
+                            y=alt.Y("categorie:N", sort="-x", title=None, axis=alt.Axis(labelLimit=180)),
+                            color=alt.value("#E3A23B"),
+                            tooltip=[
+                                alt.Tooltip("categorie:N", title="Categorie"),
+                                alt.Tooltip("Openstaand bedrag:Q", title="Openstaand", format="€,.2f"),
+                            ],
+                        )
+                        .properties(height=max(190, 38 * len(open_cat)))
+                    )
+                    st.altair_chart(
+                        open_bars.configure_view(strokeOpacity=0)
+                        .configure_axis(labelFontSize=12, titleFontSize=12, gridColor="#E9EDF2")
+                        .configure_axisY(domain=False, ticks=False)
+                        .configure(background="transparent"),
+                        use_container_width=True,
+                    )
+                else:
+                    st.success("Alle retourbonnen zijn verwerkt.")
+
+            st.markdown("#### 📊 Verwerkingsstatus")
+            status_col, status_info = st.columns([1, 1.5])
+            with status_col:
+                if not status_df.empty:
+                    donut = (
+                        alt.Chart(status_df)
+                        .mark_arc(innerRadius=62, outerRadius=100, cornerRadius=5)
+                        .encode(
+                            theta=alt.Theta("Aantal:Q", stack=True),
+                            color=alt.Color(
+                                "Status:N",
+                                scale=alt.Scale(
+                                    domain=["Nog niet opgehaald", "Wacht op verwerking", "Verwerkt"],
+                                    range=["#D97757", "#E3A23B", "#268F79"],
+                                ),
+                                legend=alt.Legend(title=None, orient="bottom"),
+                            ),
+                            tooltip=[
+                                alt.Tooltip("Status:N", title="Status"),
+                                alt.Tooltip("Aantal:Q", title="Retourbonnen", format=",.0f"),
+                            ],
+                        )
+                        .properties(height=260)
+                    )
+                    st.altair_chart(
+                        donut.configure_view(strokeOpacity=0)
+                        .configure(background="transparent"),
+                        use_container_width=True,
+                    )
+            with status_info:
+                totaal_regels = len(chart_data)
+                status_totaal = status_df.set_index("Status")["Aantal"].to_dict()
+                for label, kleur, omschrijving in [
+                    ("Nog niet opgehaald", "#D97757", "Bon staat klaar voor ophaling"),
+                    ("Wacht op verwerking", "#E3A23B", "Opgehaald, maar nog niet verwerkt"),
+                    ("Verwerkt", "#268F79", "Verwerking geregistreerd"),
+                ]:
+                    aantal = int(status_totaal.get(label, 0))
+                    percentage = (aantal / totaal_regels * 100) if totaal_regels else 0
+                    st.markdown(
+                        f"""
+                        <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 15px;margin:8px 0;border:1px solid rgba(128,128,128,.18);border-radius:12px;">
+                          <div>
+                            <div style="font-weight:600;">{label}</div>
+                            <div style="font-size:12px;color:gray;">{omschrijving}</div>
+                          </div>
+                          <div style="text-align:right;">
+                            <div style="font-size:22px;font-weight:700;">{aantal}</div>
+                            <div style="font-size:12px;color:gray;">{percentage:.1f}%</div>
+                          </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
         else:
             st.info("Zodra je retourbonnen toevoegt, verschijnen hier de grafieken.")
 
