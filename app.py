@@ -22,7 +22,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v18 - dynamische leeggoedcategorieën"
+APP_VERSION = "v18 - dynamische categorieën · datums zonder uur"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -717,7 +717,10 @@ if menu == "♻️ Leeggoedbeheer":
         if not leeggoed.empty:
             tickets = leeggoed[leeggoed["is_sst_ticket"].fillna(False).astype(bool)]
             if not tickets.empty:
-                st.dataframe(tickets[[c for c in ["datum_bon", "bonnummer", "categorie", "ticketnummer", "ticketwaarde_verwacht", "opmerkingen"] if c in tickets]].rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "ticketnummer":"Ticketnummer", "ticketwaarde_verwacht":"Ticketwaarde verwacht", "opmerkingen":"Opmerkingen"}), use_container_width=True, hide_index=True)
+                ticket_display = tickets[[c for c in ["datum_bon", "bonnummer", "categorie", "ticketnummer", "ticketwaarde_verwacht", "opmerkingen"] if c in tickets]].copy()
+                if "datum_bon" in ticket_display:
+                    ticket_display["datum_bon"] = pd.to_datetime(ticket_display["datum_bon"], errors="coerce").dt.strftime("%d/%m/%Y")
+                st.dataframe(ticket_display.rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "ticketnummer":"Ticketnummer", "ticketwaarde_verwacht":"Ticketwaarde verwacht", "opmerkingen":"Opmerkingen"}), use_container_width=True, hide_index=True)
             else:
                 st.info("Er zijn nog geen SST-ticketregels aangeduid.")
 
@@ -733,7 +736,11 @@ if menu == "♻️ Leeggoedbeheer":
                         mask |= view[col].fillna("").astype(str).str.contains(zoek.strip(), case=False, regex=False)
                 view = view[mask]
             toon = [c for c in ["datum_bon", "bonnummer", "categorie", "aantal_stuks", "verwacht_totaal", "opgehaald", "datum_opgehaald", "datum_verwerkt", "gecrediteerd_bedrag", "verschil", "status", "ticketnummer"] if c in view]
-            display = view[toon].copy().rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "aantal_stuks":"Aantal stuks", "verwacht_totaal":"Verwacht", "opgehaald":"Opgehaald", "datum_opgehaald":"Datum opgehaald", "datum_verwerkt":"Datum verwerkt", "gecrediteerd_bedrag":"Gecrediteerd", "verschil":"Verschil", "status":"Status", "ticketnummer":"SST-ticket"})
+            display = view[toon].copy()
+            for date_col in ["datum_bon", "datum_opgehaald", "datum_verwerkt"]:
+                if date_col in display:
+                    display[date_col] = pd.to_datetime(display[date_col], errors="coerce").dt.strftime("%d/%m/%Y")
+            display = display.rename(columns={"datum_bon":"Datum bon", "bonnummer":"Bonnummer", "categorie":"Categorie", "aantal_stuks":"Aantal stuks", "verwacht_totaal":"Verwacht", "opgehaald":"Opgehaald", "datum_opgehaald":"Datum opgehaald", "datum_verwerkt":"Datum verwerkt", "gecrediteerd_bedrag":"Gecrediteerd", "verschil":"Verschil", "status":"Status", "ticketnummer":"SST-ticket"})
             st.dataframe(display, use_container_width=True, hide_index=True)
             st.caption(f"{len(view)} van {len(leeggoed)} retourbonregels")
             st.subheader("Retourbon verwerken / bijwerken")
