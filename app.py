@@ -22,7 +22,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v17 - leeggoed stapelgroottes geforceerd"
+APP_VERSION = "v18 - dynamische leeggoedcategorieën"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -789,35 +789,39 @@ if menu == "♻️ Leeggoedbeheer":
                 & (categorieen["categorie"].astype(str).str.strip() != "VOEDING grijs")
             ].copy()
             cat_namen = cats["categorie"].tolist()
-            with st.form("leeggoed_nieuwe_regel_v17"):
+
+            # Deze twee keuzelijsten staan bewust BUITEN het formulier.
+            # Streamlit-formulieren voeren geen rerun uit bij een wijziging,
+            # waardoor een oude stapelgrootte-selectbox anders zichtbaar kan blijven.
+            categorie = st.selectbox("Categorie", cat_namen, key="leeggoed_categorie_v18")
+            cat = cats[cats["categorie"] == categorie].iloc[0]
+            stapels = json.loads(cat["stapelgroottes"]) if isinstance(cat["stapelgroottes"], str) else (cat["stapelgroottes"] or [])
+            categorie_key = str(categorie).strip().casefold()
+            vaste_stapelgroottes = {
+                "fr&gr blauw": 96,
+                "beenh zwart": 80,
+                "quarter box": 5,
+                "dps droog": 40,
+                "dolly": 12,
+            }
+            if categorie_key == "fr&gr groen":
+                per_stapel = st.selectbox(
+                    "Bakken per stapel",
+                    [60, 120, 240],
+                    key="leeggoed_stapelgrootte_frgr_groen_v18",
+                )
+            else:
+                if categorie_key not in vaste_stapelgroottes:
+                    st.error(f"Geen vaste stapelgrootte ingesteld voor categorie: {categorie}")
+                    st.stop()
+                per_stapel = vaste_stapelgroottes[categorie_key]
+                st.info(f"Bakken per stapel: **{per_stapel}**")
+                if categorie_key == "fr&gr blauw":
+                    st.caption("Altijd 96 bakken per stapel. Eén europallet wordt automatisch toegevoegd.")
+
+            with st.form("leeggoed_nieuwe_regel_v18"):
                 datum_bon = st.date_input("Datum bon", value=datetime.date.today())
                 bonnummer = st.text_input("Bonnummer")
-                categorie = st.selectbox("Categorie", cat_namen)
-                cat = cats[cats["categorie"] == categorie].iloc[0]
-                stapels = json.loads(cat["stapelgroottes"]) if isinstance(cat["stapelgroottes"], str) else (cat["stapelgroottes"] or [])
-                categorie_key = str(categorie).strip().casefold()
-                vaste_stapelgroottes = {
-                    "fr&gr blauw": 96,
-                    "beenh zwart": 80,
-                    "quarter box": 5,
-                    "dps droog": 40,
-                    "dolly": 12,
-                }
-                if categorie_key == "fr&gr groen":
-                    per_stapel = st.selectbox(
-                        "Bakken per stapel",
-                        [60, 120, 240],
-                        key="leeggoed_stapelgrootte_frgr_groen",
-                    )
-                else:
-                    if categorie_key not in vaste_stapelgroottes:
-                        st.error(f"Geen vaste stapelgrootte ingesteld voor categorie: {categorie}")
-                        st.stop()
-                    per_stapel = vaste_stapelgroottes[categorie_key]
-                    # Gebruik geen invoerveld of selectbox: vaste aantallen worden enkel als tekst getoond.
-                    st.info(f"Bakken per stapel: **{per_stapel}**")
-                    if categorie_key == "fr&gr blauw":
-                        st.caption("Altijd 96 bakken per stapel. Eén europallet wordt automatisch toegevoegd.")
                 aantal_stapels = st.number_input("Aantal stapels", min_value=0, step=1, value=1)
                 if categorie_key == "fr&gr blauw":
                     europallets = float(aantal_stapels)
