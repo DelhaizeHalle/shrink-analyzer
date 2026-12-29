@@ -949,7 +949,7 @@ if menu == "♻️ Leeggoedbeheer":
                             )
                             # Extra plotruimte zodat de linkse kaart visueel
                             # even hoog uitkomt als de categoriekaart rechts.
-                            .properties(height=225)
+                            .properties(height=220)
                         )
                         st.altair_chart(
                             bars.configure_view(strokeOpacity=0)
