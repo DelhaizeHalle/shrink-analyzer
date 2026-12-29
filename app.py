@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v41 - openstaand categorienamen"
+APP_VERSION = "v42 - grafiekkaarten gelijke hoogte"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -947,7 +947,9 @@ if menu == "♻️ Leeggoedbeheer":
                                     alt.Tooltip("Aantal bakken:Q", title="Aantal bakken", format=",.0f"),
                                 ],
                             )
-                            .properties(height=155)
+                            # Extra plotruimte zodat de linkse kaart visueel
+                            # even hoog uitkomt als de categoriekaart rechts.
+                            .properties(height=255)
                         )
                         st.altair_chart(
                             bars.configure_view(strokeOpacity=0)
