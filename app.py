@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v33 - statuskaart tekst lager"
+APP_VERSION = "v34 - volledige app statuskaarten afgewerkt"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1012,31 +1012,29 @@ if menu == "♻️ Leeggoedbeheer":
                     div[class*="st-key-status_click_"] button,
                     div[data-testid="stButton"][class*="st-key-status_click_"] button {
                         width: 100% !important;
-                        min-height: 28px !important;
+                        min-height: 38px !important;
                         display: flex !important;
                         align-items: center !important;
                         justify-content: flex-start !important;
-                        align-items: flex-start !important;
                         text-align: left !important;
-                        margin-top: 20px !important;
-                        padding: 0 !important;
+                        padding: 6px 0 0 0 !important;
                         margin: 0 !important;
                         border: 0 !important;
                         outline: 0 !important;
                         background: transparent !important;
                         box-shadow: none !important;
                         color: inherit !important;
+                        box-sizing: border-box !important;
                     }
                     div[class*="st-key-status_click_"] button p,
                     div[data-testid="stButton"][class*="st-key-status_click_"] button p {
-                    width: auto !important;
-                    text-align: left !important;
-                    font-size: 16px !important;
-                    font-weight: 650 !important;
-                    line-height: 1.35 !important;
-                    margin: 0 !important;
-                    position: relative !important;
-                    top: 8px !important;
+                        width: auto !important;
+                        text-align: left !important;
+                        font-size: 16px !important;
+                        font-weight: 650 !important;
+                        line-height: 1.35 !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
                     }
                     div[class*="st-key-status_click_"] button:hover,
                     div[data-testid="stButton"][class*="st-key-status_click_"] button:hover {
