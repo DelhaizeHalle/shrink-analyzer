@@ -1029,13 +1029,14 @@ if menu == "♻️ Leeggoedbeheer":
                     }
                     div[class*="st-key-status_click_"] button p,
                     div[data-testid="stButton"][class*="st-key-status_click_"] button p {
-                        width: auto !important;
-                        text-align: left !important;
-                        font-size: 16px !important;
-                        font-weight: 650 !important;
-                        line-height: 1.35 !important;
-                        margin: 0 !important;
-                        transform: translateY(8px) !important;
+                    width: auto !important;
+                    text-align: left !important;
+                    font-size: 16px !important;
+                    font-weight: 650 !important;
+                    line-height: 1.35 !important;
+                    margin: 0 !important;
+                    position: relative !important;
+                    top: 8px !important;
                     }
                     div[class*="st-key-status_click_"] button:hover,
                     div[data-testid="stButton"][class*="st-key-status_click_"] button:hover {
