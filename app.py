@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v35 - statuskaart omschrijving uitgelijnd"
+APP_VERSION = "v36 - statuskaart tooltip verwijderd"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1072,7 +1072,6 @@ if menu == "♻️ Leeggoedbeheer":
                                     key=f"status_click_{'niet_opgehaald' if label == 'Nog niet opgehaald' else 'wacht_verwerking'}",
                                     use_container_width=False,
                                     type="tertiary",
-                                    help=f"Toon de retourbonnen: {omschrijving.lower()}.",
                                 ):
                                     st.session_state["leeggoed_status_detail"] = label
                             else:
