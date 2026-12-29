@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v34 - volledige app statuskaarten afgewerkt"
+APP_VERSION = "v35 - statuskaart omschrijving uitgelijnd"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1009,6 +1009,9 @@ if menu == "♻️ Leeggoedbeheer":
                     <style>
                     /* Streamlit kan de widget-key op de button-wrapper zelf plaatsen
                        of op een bovenliggende div; beide DOM-structuren worden gestyled. */
+                    div[class*="st-key-status_click_"] {
+                        margin-bottom: -14px !important;
+                    }
                     div[class*="st-key-status_click_"] button,
                     div[data-testid="stButton"][class*="st-key-status_click_"] button {
                         width: 100% !important;
@@ -1053,7 +1056,7 @@ if menu == "♻️ Leeggoedbeheer":
                     with st.container(border=True):
                         kaart_kleur, kaart_tekst, kaart_cijfers = st.columns(
                             [0.12, 5.2, 0.7],
-                            vertical_alignment="center",
+                            vertical_alignment="top",
                         )
 
                         with kaart_kleur:
