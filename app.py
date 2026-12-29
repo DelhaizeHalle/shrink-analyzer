@@ -1018,7 +1018,7 @@ if menu == "♻️ Leeggoedbeheer":
                         justify-content: flex-start !important;
                         align-items: flex-start !important;
                         text-align: left !important;
-                        margin-top: 10px !important;
+                        margin-top: 20px !important;
                         padding: 0 !important;
                         margin: 0 !important;
                         border: 0 !important;
