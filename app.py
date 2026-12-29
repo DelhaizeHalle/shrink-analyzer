@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v42 - grafiekkaarten gelijke hoogte"
+APP_VERSION = "v43 - leeggoed jaarselectie pills"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -816,38 +816,41 @@ if menu == "♻️ Leeggoedbeheer":
     tab_overzicht, tab_bonnen, tab_toevoegen, tab_sst, tab_maand = st.tabs(["📊 Overzicht", "🧾 Retourbonnen", "➕ Bonregel toevoegen", "🎫 SST-tickets", "📅 Maandoverzicht"])
 
     with tab_overzicht:
-        st.markdown("#### Jaar selecteren")
         huidig_jaar = pd.Timestamp.today().year
         beschikbare_jaren = (
             sorted(leeggoed["datum_bon"].dropna().dt.year.astype(int).unique().tolist())
             if not leeggoed.empty and "datum_bon" in leeggoed.columns
             else []
         )
-        # Toon ook het volgende jaar zodat de gebruiker al vooruit kan selecteren.
-        jaar_opties = sorted(set(beschikbare_jaren + [huidig_jaar, huidig_jaar + 1]), reverse=True)
-        jaar_keuzes = ["Alle jaren"] + [str(jaar) for jaar in jaar_opties]
-        standaard_jaar = str(huidig_jaar) if str(huidig_jaar) in jaar_keuzes else "Alle jaren"
+        # Zelfde meerkeuze-pill selector als bij de Shrink Analyzer.
+        # Huidig en volgend jaar zijn ook beschikbaar voordat er data voor bestaat.
+        jaar_opties = sorted(
+            set(beschikbare_jaren + [huidig_jaar, huidig_jaar + 1])
+        )
+        standaard_jaren = [huidig_jaar] if huidig_jaar in jaar_opties else jaar_opties[-1:]
 
-        gekozen_jaar = st.selectbox(
-            "Toon retourbonnen van",
-            options=jaar_keuzes,
-            index=jaar_keuzes.index(standaard_jaar),
-            key="leeggoed_overzicht_jaar",
+        st.caption("Selecteer de jaren die je wilt bekijken")
+        geselecteerde_leeggoed_jaren = st.pills(
+            "Jaren",
+            options=jaar_opties,
+            default=standaard_jaren,
+            selection_mode="multi",
+            label_visibility="collapsed",
+            key="leeggoed_overzicht_jaren",
         )
 
-        if gekozen_jaar == "Alle jaren":
-            overzicht_data = leeggoed.copy()
-            periode_tekst = "Alle jaren"
-        else:
-            geselecteerd_jaar = int(gekozen_jaar)
+        if geselecteerde_leeggoed_jaren:
             overzicht_data = leeggoed[
                 leeggoed["datum_bon"].notna()
-                & (leeggoed["datum_bon"].dt.year == geselecteerd_jaar)
+                & (leeggoed["datum_bon"].dt.year.isin(geselecteerde_leeggoed_jaren))
             ].copy()
-            periode_tekst = gekozen_jaar
+            periode_tekst = ", ".join(str(jaar) for jaar in geselecteerde_leeggoed_jaren)
+        else:
+            overzicht_data = leeggoed.iloc[0:0].copy()
+            periode_tekst = "Geen jaar geselecteerd"
 
         st.caption(
-            f"Jaar: {periode_tekst} · {len(overzicht_data)} retourbonregels"
+            f"Jaren: {periode_tekst} · {len(overzicht_data)} retourbonregels"
         )
 
         totaal_verwacht = float(overzicht_data["verwacht_totaal"].fillna(0).sum()) if not overzicht_data.empty else 0
@@ -949,7 +952,7 @@ if menu == "♻️ Leeggoedbeheer":
                             )
                             # Extra plotruimte zodat de linkse kaart visueel
                             # even hoog uitkomt als de categoriekaart rechts.
-                            .properties(height=222)
+                            .properties(height=255)
                         )
                         st.altair_chart(
                             bars.configure_view(strokeOpacity=0)
