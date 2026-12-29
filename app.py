@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v40 - openstaand compact"
+APP_VERSION = "v41 - openstaand categorienamen"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -967,47 +967,23 @@ if menu == "♻️ Leeggoedbeheer":
                         unsafe_allow_html=True,
                     )
                     if not open_cat.empty:
-                        open_bars = (
-                            alt.Chart(open_cat)
-                            .mark_bar(cornerRadiusEnd=5, height=18, color="#A9B9B2")
-                            .encode(
-                                x=alt.X(
-                                    "bedrag_openstaand:Q",
-                                    title=None,
-                                    scale=alt.Scale(domainMin=0, nice=True),
-                                    axis=alt.Axis(grid=True, tickCount=4, format=",.0f"),
-                                ),
-                                y=alt.Y(
-                                    "categorie_label:N",
-                                    sort=alt.SortField(
-                                        field="bedrag_openstaand",
-                                        order="descending",
-                                    ),
-                                    title=None,
-                                    axis=alt.Axis(labelLimit=150, ticks=False, domain=False),
-                                ),
-                                tooltip=[
-                                    alt.Tooltip("categorie_label:N", title="Categorie"),
-                                    alt.Tooltip(
-                                        "bedrag_openstaand:Q",
-                                        title="Nog te crediteren",
-                                        format="€,.2f",
-                                    ),
-                                ],
+                        st.caption("Categorieën met een openstaand bedrag")
+                        for categorie_naam in open_cat["categorie_label"].tolist():
+                            st.markdown(
+                                f"""
+                                <div style="
+                                    display:flex;
+                                    align-items:center;
+                                    padding:7px 4px;
+                                    border-bottom:1px solid rgba(128,128,128,.12);
+                                    font-size:14px;
+                                    color:var(--text-color);
+                                ">
+                                    {categorie_naam}
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
                             )
-                            .properties(height=max(70, min(155, len(open_cat) * 38)))
-                        )
-                        st.altair_chart(
-                            open_bars.configure_view(strokeOpacity=0)
-                            .configure_axis(
-                                labelFontSize=11,
-                                titleFontSize=11,
-                                gridColor="#E9EDF2",
-                                gridOpacity=0.55,
-                            )
-                            .configure(background="transparent"),
-                            use_container_width=True,
-                        )
                     else:
                         st.success("Er staat geen bedrag meer open.")
                         st.caption("Alle retourbonnen zijn volledig gecrediteerd.")
