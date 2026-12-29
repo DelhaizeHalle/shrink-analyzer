@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v39 - openstaand subtieler"
+APP_VERSION = "v40 - openstaand compact"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -995,7 +995,7 @@ if menu == "♻️ Leeggoedbeheer":
                                     ),
                                 ],
                             )
-                            .properties(height=220)
+                            .properties(height=max(70, min(155, len(open_cat) * 38)))
                         )
                         st.altair_chart(
                             open_bars.configure_view(strokeOpacity=0)
