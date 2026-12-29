@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v32 - statuskaart verticale uitlijning"
+APP_VERSION = "v33 - statuskaart tekst lager"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1018,7 +1018,7 @@ if menu == "♻️ Leeggoedbeheer":
                         justify-content: flex-start !important;
                         align-items: flex-start !important;
                         text-align: left !important;
-                        margin-top: 5px !important;
+                        margin-top: 10px !important;
                         padding: 0 !important;
                         margin: 0 !important;
                         border: 0 !important;
