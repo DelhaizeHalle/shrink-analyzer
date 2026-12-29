@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v36 - statuskaart tooltip verwijderd"
+APP_VERSION = "v37 - datumfilter en grafiekfix"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -816,19 +816,50 @@ if menu == "♻️ Leeggoedbeheer":
     tab_overzicht, tab_bonnen, tab_toevoegen, tab_sst, tab_maand = st.tabs(["📊 Overzicht", "🧾 Retourbonnen", "➕ Bonregel toevoegen", "🎫 SST-tickets", "📅 Maandoverzicht"])
 
     with tab_overzicht:
-        totaal_verwacht = float(leeggoed["verwacht_totaal"].fillna(0).sum()) if not leeggoed.empty else 0
-        totaal_gecrediteerd = float(leeggoed["gecrediteerd_bedrag"].fillna(0).sum()) if not leeggoed.empty else 0
+        st.markdown("#### Periode selecteren")
+        if not leeggoed.empty and leeggoed["datum_bon"].notna().any():
+            geldige_datums = leeggoed["datum_bon"].dropna()
+            minimum_datum = geldige_datums.min().date()
+            maximum_datum = geldige_datums.max().date()
+            gekozen_periode = st.date_input(
+                "Toon retourbonnen van",
+                value=(minimum_datum, maximum_datum),
+                min_value=minimum_datum,
+                max_value=maximum_datum,
+                format="DD/MM/YYYY",
+                key="leeggoed_overzicht_periode",
+            )
+            if isinstance(gekozen_periode, (tuple, list)) and len(gekozen_periode) == 2:
+                start_datum, eind_datum = gekozen_periode
+            elif isinstance(gekozen_periode, (tuple, list)) and len(gekozen_periode) == 1:
+                start_datum = eind_datum = gekozen_periode[0]
+            else:
+                start_datum = eind_datum = gekozen_periode
+
+            overzicht_data = leeggoed[
+                leeggoed["datum_bon"].dt.date.between(start_datum, eind_datum)
+            ].copy()
+            st.caption(
+                f"Periode: {start_datum.strftime('%d/%m/%Y')} – "
+                f"{eind_datum.strftime('%d/%m/%Y')} · {len(overzicht_data)} retourbonregels"
+            )
+        else:
+            overzicht_data = leeggoed.copy()
+            st.info("Er zijn nog geen bondata beschikbaar om op datum te filteren.")
+
+        totaal_verwacht = float(overzicht_data["verwacht_totaal"].fillna(0).sum()) if not overzicht_data.empty else 0
+        totaal_gecrediteerd = float(overzicht_data["gecrediteerd_bedrag"].fillna(0).sum()) if not overzicht_data.empty else 0
         openstaand = totaal_verwacht - totaal_gecrediteerd
-        niet_opgehaald = int((~leeggoed["opgehaald"].fillna(False).astype(bool)).sum()) if not leeggoed.empty else 0
-        wacht_verwerking = int((leeggoed["opgehaald"].fillna(False).astype(bool) & leeggoed["datum_verwerkt"].isna()).sum()) if not leeggoed.empty else 0
-        te_laat = int((leeggoed["opgehaald"].fillna(False).astype(bool) & leeggoed["datum_verwerkt"].isna() & ((pd.Timestamp.today().normalize() - leeggoed["datum_opgehaald"]).dt.days > 8)).sum()) if not leeggoed.empty else 0
-        ticketregels = int(leeggoed["is_sst_ticket"].fillna(False).astype(bool).sum()) if not leeggoed.empty else 0
-        ticketwaarde = float(leeggoed.loc[leeggoed["is_sst_ticket"].fillna(False).astype(bool), "ticketwaarde_verwacht"].fillna(0).sum()) if not leeggoed.empty else 0
+        niet_opgehaald = int((~overzicht_data["opgehaald"].fillna(False).astype(bool)).sum()) if not overzicht_data.empty else 0
+        wacht_verwerking = int((overzicht_data["opgehaald"].fillna(False).astype(bool) & overzicht_data["datum_verwerkt"].isna()).sum()) if not overzicht_data.empty else 0
+        te_laat = int((overzicht_data["opgehaald"].fillna(False).astype(bool) & overzicht_data["datum_verwerkt"].isna() & ((pd.Timestamp.today().normalize() - overzicht_data["datum_opgehaald"]).dt.days > 8)).sum()) if not overzicht_data.empty else 0
+        ticketregels = int(overzicht_data["is_sst_ticket"].fillna(False).astype(bool).sum()) if not overzicht_data.empty else 0
+        ticketwaarde = float(overzicht_data.loc[overzicht_data["is_sst_ticket"].fillna(False).astype(bool), "ticketwaarde_verwacht"].fillna(0).sum()) if not overzicht_data.empty else 0
         k1,k2,k3,k4 = st.columns(4)
         k1.metric("Verwacht totaal", format_euro(totaal_verwacht))
         k2.metric("Gecrediteerd", format_euro(totaal_gecrediteerd))
         k3.metric("Verschil verwacht - krediet", format_euro(openstaand))
-        k4.metric("Retourbonregels", f"{len(leeggoed)}")
+        k4.metric("Retourbonregels", f"{len(overzicht_data)}")
         k5,k6,k7,k8 = st.columns(4)
         k5.metric("Nog niet opgehaald", niet_opgehaald)
         k6.metric("Wacht op verwerking", wacht_verwerking)
@@ -838,8 +869,8 @@ if menu == "♻️ Leeggoedbeheer":
         st.subheader("Leeggoed in cijfers")
         st.caption("Inzicht in de hoeveelheid leeggoed en de bedragen die nog moeten worden gecrediteerd.")
 
-        if not leeggoed.empty:
-            chart_data = leeggoed.copy()
+        if not overzicht_data.empty:
+            chart_data = overzicht_data.copy()
             chart_data["aantal_stuks"] = to_num(chart_data["aantal_stuks"])
             chart_data["verwacht_totaal"] = to_num(chart_data["verwacht_totaal"])
             chart_data["gecrediteerd_bedrag"] = to_num(chart_data["gecrediteerd_bedrag"])
@@ -863,12 +894,16 @@ if menu == "♻️ Leeggoedbeheer":
             ).clip(lower=0)
             open_cat = (
                 chart_data.groupby("categorie", dropna=False)["openstaand_bedrag"]
-                .sum().reset_index(name="Openstaand")
+                .sum().reset_index(name="bedrag_openstaand")
             )
-            open_cat = open_cat[open_cat["Openstaand"] > 0.005].sort_values(
-                "Openstaand", ascending=False
+            open_cat["categorie_label"] = open_cat["categorie"].fillna("Onbekend").astype(str)
+            open_cat["bedrag_openstaand"] = pd.to_numeric(
+                open_cat["bedrag_openstaand"], errors="coerce"
+            ).fillna(0.0)
+            open_cat = open_cat[open_cat["bedrag_openstaand"] > 0.005].sort_values(
+                "bedrag_openstaand", ascending=False
             )
-            totaal_openstaand = float(open_cat["Openstaand"].sum()) if not open_cat.empty else 0.0
+            totaal_openstaand = float(open_cat["bedrag_openstaand"].sum()) if not open_cat.empty else 0.0
 
             status_df = pd.DataFrame({
                 "Status": ["Nog niet opgehaald", "Wacht op verwerking", "Verwerkt"],
@@ -931,31 +966,41 @@ if menu == "♻️ Leeggoedbeheer":
                     if not open_cat.empty:
                         open_bars = (
                             alt.Chart(open_cat)
-                            .mark_bar(cornerRadiusEnd=6, height=23)
+                            .mark_bar(cornerRadiusEnd=6, height=24, color="#D99A32")
                             .encode(
                                 x=alt.X(
-                                    "Openstaand:Q",
+                                    "bedrag_openstaand:Q",
                                     title=None,
-                                    scale=alt.Scale(zero=True, nice=True),
+                                    scale=alt.Scale(domainMin=0, nice=True),
                                     axis=alt.Axis(grid=True, tickCount=4, format=",.0f"),
                                 ),
                                 y=alt.Y(
-                                    "categorie:N",
-                                    sort=alt.SortField(field="Openstaand", order="descending"),
+                                    "categorie_label:N",
+                                    sort=alt.SortField(
+                                        field="bedrag_openstaand",
+                                        order="descending",
+                                    ),
                                     title=None,
                                     axis=alt.Axis(labelLimit=150, ticks=False, domain=False),
                                 ),
-                                color=alt.value("#D99A32"),
                                 tooltip=[
-                                    alt.Tooltip("categorie:N", title="Categorie"),
-                                    alt.Tooltip("Openstaand:Q", title="Nog te crediteren", format="€,.2f"),
+                                    alt.Tooltip("categorie_label:N", title="Categorie"),
+                                    alt.Tooltip(
+                                        "bedrag_openstaand:Q",
+                                        title="Nog te crediteren",
+                                        format="€,.2f",
+                                    ),
                                 ],
                             )
                             .properties(height=220)
                         )
                         st.altair_chart(
                             open_bars.configure_view(strokeOpacity=0)
-                            .configure_axis(labelFontSize=11, titleFontSize=11, gridColor="#E9EDF2")
+                            .configure_axis(
+                                labelFontSize=11,
+                                titleFontSize=11,
+                                gridColor="#E9EDF2",
+                            )
                             .configure(background="transparent"),
                             use_container_width=True,
                         )
