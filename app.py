@@ -1035,6 +1035,7 @@ if menu == "♻️ Leeggoedbeheer":
                         font-weight: 650 !important;
                         line-height: 1.35 !important;
                         margin: 0 !important;
+                        transform: translateY(8px) !important;
                     }
                     div[class*="st-key-status_click_"] button:hover,
                     div[data-testid="stButton"][class*="st-key-status_click_"] button:hover {
