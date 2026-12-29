@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v37 - datumfilter en grafiekfix"
+APP_VERSION = "v38 - jaarselectie leeggoedoverzicht"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -816,36 +816,39 @@ if menu == "♻️ Leeggoedbeheer":
     tab_overzicht, tab_bonnen, tab_toevoegen, tab_sst, tab_maand = st.tabs(["📊 Overzicht", "🧾 Retourbonnen", "➕ Bonregel toevoegen", "🎫 SST-tickets", "📅 Maandoverzicht"])
 
     with tab_overzicht:
-        st.markdown("#### Periode selecteren")
-        if not leeggoed.empty and leeggoed["datum_bon"].notna().any():
-            geldige_datums = leeggoed["datum_bon"].dropna()
-            minimum_datum = geldige_datums.min().date()
-            maximum_datum = geldige_datums.max().date()
-            gekozen_periode = st.date_input(
-                "Toon retourbonnen van",
-                value=(minimum_datum, maximum_datum),
-                min_value=minimum_datum,
-                max_value=maximum_datum,
-                format="DD/MM/YYYY",
-                key="leeggoed_overzicht_periode",
-            )
-            if isinstance(gekozen_periode, (tuple, list)) and len(gekozen_periode) == 2:
-                start_datum, eind_datum = gekozen_periode
-            elif isinstance(gekozen_periode, (tuple, list)) and len(gekozen_periode) == 1:
-                start_datum = eind_datum = gekozen_periode[0]
-            else:
-                start_datum = eind_datum = gekozen_periode
+        st.markdown("#### Jaar selecteren")
+        huidig_jaar = pd.Timestamp.today().year
+        beschikbare_jaren = (
+            sorted(leeggoed["datum_bon"].dropna().dt.year.astype(int).unique().tolist())
+            if not leeggoed.empty and "datum_bon" in leeggoed.columns
+            else []
+        )
+        # Toon ook het volgende jaar zodat de gebruiker al vooruit kan selecteren.
+        jaar_opties = sorted(set(beschikbare_jaren + [huidig_jaar, huidig_jaar + 1]), reverse=True)
+        jaar_keuzes = ["Alle jaren"] + [str(jaar) for jaar in jaar_opties]
+        standaard_jaar = str(huidig_jaar) if str(huidig_jaar) in jaar_keuzes else "Alle jaren"
 
-            overzicht_data = leeggoed[
-                leeggoed["datum_bon"].dt.date.between(start_datum, eind_datum)
-            ].copy()
-            st.caption(
-                f"Periode: {start_datum.strftime('%d/%m/%Y')} – "
-                f"{eind_datum.strftime('%d/%m/%Y')} · {len(overzicht_data)} retourbonregels"
-            )
-        else:
+        gekozen_jaar = st.selectbox(
+            "Toon retourbonnen van",
+            options=jaar_keuzes,
+            index=jaar_keuzes.index(standaard_jaar),
+            key="leeggoed_overzicht_jaar",
+        )
+
+        if gekozen_jaar == "Alle jaren":
             overzicht_data = leeggoed.copy()
-            st.info("Er zijn nog geen bondata beschikbaar om op datum te filteren.")
+            periode_tekst = "Alle jaren"
+        else:
+            geselecteerd_jaar = int(gekozen_jaar)
+            overzicht_data = leeggoed[
+                leeggoed["datum_bon"].notna()
+                & (leeggoed["datum_bon"].dt.year == geselecteerd_jaar)
+            ].copy()
+            periode_tekst = gekozen_jaar
+
+        st.caption(
+            f"Jaar: {periode_tekst} · {len(overzicht_data)} retourbonregels"
+        )
 
         totaal_verwacht = float(overzicht_data["verwacht_totaal"].fillna(0).sum()) if not overzicht_data.empty else 0
         totaal_gecrediteerd = float(overzicht_data["gecrediteerd_bedrag"].fillna(0).sum()) if not overzicht_data.empty else 0
