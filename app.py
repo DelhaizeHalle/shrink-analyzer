@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v43 - leeggoed jaarselectie pills"
+APP_VERSION = "v44 - subtiele hoverstijl"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -628,6 +628,75 @@ if st.sidebar.button("🚪 Uitloggen", use_container_width=True):
 st.markdown(
     """
     <style>
+    /* Algemene, subtiele interactiestijl voor de volledige managementapp */
+    :root {
+        --dh-accent: #268F79;
+        --dh-accent-soft: rgba(38, 143, 121, .09);
+        --dh-border: rgba(128, 128, 128, .20);
+    }
+
+    /* Kaarten en afgebakende Streamlit-containers */
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        border-color: var(--dh-border) !important;
+        transition: border-color .20s ease, box-shadow .20s ease, transform .20s ease;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+        border-color: rgba(38, 143, 121, .42) !important;
+        box-shadow: 0 5px 16px rgba(25, 55, 48, .07);
+    }
+
+    /* Knoppen: lichte lift en Delhaize-groene hoveraccent */
+    div[data-testid="stButton"] > button {
+        transition: background-color .18s ease, border-color .18s ease,
+                    color .18s ease, box-shadow .18s ease, transform .18s ease !important;
+    }
+    div[data-testid="stButton"] > button:hover {
+        border-color: rgba(38, 143, 121, .55) !important;
+        box-shadow: 0 4px 12px rgba(25, 55, 48, .10) !important;
+        transform: translateY(-1px);
+    }
+    div[data-testid="stButton"] > button:active {
+        transform: translateY(0);
+        box-shadow: none !important;
+    }
+
+    /* Navigatietabs */
+    div[data-testid="stTabs"] button[role="tab"] {
+        transition: color .18s ease, background-color .18s ease;
+        border-radius: 8px 8px 0 0;
+    }
+    div[data-testid="stTabs"] button[role="tab"]:hover {
+        color: var(--dh-accent) !important;
+        background: var(--dh-accent-soft) !important;
+    }
+
+    /* Tabellen: subtiele highlight op de rij onder de muis */
+    div[data-testid="stDataFrame"] [role="row"]:hover,
+    div[data-testid="stDataEditor"] [role="row"]:hover {
+        background-color: var(--dh-accent-soft) !important;
+    }
+
+    /* Invoervelden: duidelijke maar rustige focusrand */
+    div[data-testid="stTextInput"] input:focus,
+    div[data-testid="stNumberInput"] input:focus,
+    div[data-testid="stDateInput"] input:focus,
+    div[data-testid="stSelectbox"] [data-baseweb="select"]:focus-within,
+    div[data-testid="stMultiSelect"] [data-baseweb="select"]:focus-within {
+        border-color: var(--dh-accent) !important;
+        box-shadow: 0 0 0 2px rgba(38, 143, 121, .12) !important;
+    }
+
+    /* Jaarpillen en andere selectiepillen */
+    div[data-testid="stPills"] button {
+        transition: background-color .18s ease, border-color .18s ease,
+                    color .18s ease, transform .18s ease !important;
+    }
+    div[data-testid="stPills"] button:hover {
+        border-color: var(--dh-accent) !important;
+        transform: translateY(-1px);
+    }
+
+    /* Bestaande zijbalknavigatie krijgt een zachte hover */
     [data-testid="stSidebar"] [data-testid="stRadio"] label {
         padding: 9px 10px !important;
         border-radius: 8px !important;
@@ -709,11 +778,17 @@ if menu == "🏠 Startpagina":
         <style>
         .module-card {
             border: 1px solid rgba(128,128,128,.22);
+            transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
             border-radius: 18px;
             padding: 22px;
             min-height: 220px;
             background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(246,248,249,.96));
             box-shadow: 0 5px 18px rgba(20,35,45,.05);
+        }
+        .module-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(38,143,121,.48);
+            box-shadow: 0 10px 24px rgba(20,35,45,.10);
         }
         .module-icon { font-size: 38px; margin-bottom: 12px; }
         .module-title { font-size: 23px; font-weight: 750; margin-bottom: 8px; color: #20252b; }
