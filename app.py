@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v38 - jaarselectie leeggoedoverzicht"
+APP_VERSION = "v39 - openstaand subtieler"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -947,7 +947,7 @@ if menu == "♻️ Leeggoedbeheer":
                                     alt.Tooltip("Aantal bakken:Q", title="Aantal bakken", format=",.0f"),
                                 ],
                             )
-                            .properties(height=220)
+                            .properties(height=155)
                         )
                         st.altair_chart(
                             bars.configure_view(strokeOpacity=0)
@@ -960,16 +960,16 @@ if menu == "♻️ Leeggoedbeheer":
 
             with chart_right:
                 with st.container(border=True):
-                    st.markdown("#### 💶 Nog te crediteren")
+                    st.markdown("##### 💶 Nog te crediteren")
                     st.markdown(
-                        f'<div style="font-size:13px;color:gray;margin:0 0 8px 2px;">Totaal openstaand</div>'
-                        f'<div style="font-size:30px;font-weight:650;line-height:1.2;margin:0 0 10px 2px;">{format_euro(totaal_openstaand)}</div>',
+                        f'<div style="font-size:12px;color:var(--text-color);opacity:.62;margin:0 0 5px 2px;">Totaal openstaand</div>'
+                        f'<div style="font-size:24px;font-weight:600;line-height:1.2;margin:0 0 6px 2px;">{format_euro(totaal_openstaand)}</div>',
                         unsafe_allow_html=True,
                     )
                     if not open_cat.empty:
                         open_bars = (
                             alt.Chart(open_cat)
-                            .mark_bar(cornerRadiusEnd=6, height=24, color="#D99A32")
+                            .mark_bar(cornerRadiusEnd=5, height=18, color="#A9B9B2")
                             .encode(
                                 x=alt.X(
                                     "bedrag_openstaand:Q",
@@ -1003,6 +1003,7 @@ if menu == "♻️ Leeggoedbeheer":
                                 labelFontSize=11,
                                 titleFontSize=11,
                                 gridColor="#E9EDF2",
+                                gridOpacity=0.55,
                             )
                             .configure(background="transparent"),
                             use_container_width=True,
