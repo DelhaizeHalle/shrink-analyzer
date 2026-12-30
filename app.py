@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v45 - enkel openstaande bewerkingen"
+APP_VERSION = "v46 - datum in bonselectie"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1304,8 +1304,8 @@ if menu == "♻️ Leeggoedbeheer":
                     "Selecteer een retourbon die nog verwerkt moet worden",
                     opties,
                     format_func=lambda x: (
-                        f"ID {x} · bon "
-                        f"{te_bewerken.loc[te_bewerken['id'] == x, 'bonnummer'].iloc[0]} · "
+                        f"{pd.to_datetime(te_bewerken.loc[te_bewerken['id'] == x, 'datum_bon'].iloc[0]).strftime('%d/%m/%Y')} · "
+                        f"bon {te_bewerken.loc[te_bewerken['id'] == x, 'bonnummer'].iloc[0]} · "
                         f"{te_bewerken.loc[te_bewerken['id'] == x, 'categorie'].iloc[0]}"
                     ),
                     key="leeggoed_openstaande_bon_selectie",
