@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v44 - subtiele hoverstijl"
+APP_VERSION = "v45 - enkel openstaande bewerkingen"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -1285,9 +1285,31 @@ if menu == "♻️ Leeggoedbeheer":
             st.dataframe(display, use_container_width=True, hide_index=True)
             st.caption(f"{len(view)} van {len(leeggoed)} retourbonregels")
             st.subheader("Retourbon verwerken / bijwerken")
-            opties = view["id"].dropna().tolist() if "id" in view else []
+            # Toon in de bewerkselectie uitsluitend regels die nog niet verwerkt zijn.
+            # De volledige historiek blijft hierboven zichtbaar in de tabel.
+            if "datum_verwerkt" in view.columns:
+                te_bewerken = view[view["datum_verwerkt"].isna()].copy()
+            else:
+                te_bewerken = view[
+                    ~view.get("status", pd.Series("", index=view.index))
+                    .fillna("")
+                    .astype(str)
+                    .str.casefold()
+                    .isin(["afgesloten", "verwerkt"])
+                ].copy()
+
+            opties = te_bewerken["id"].dropna().tolist() if "id" in te_bewerken else []
             if opties:
-                gekozen_id = st.selectbox("Selecteer retourbonregel (database-ID)", opties, format_func=lambda x: f"ID {x} · bon {view.loc[view['id']==x, 'bonnummer'].iloc[0]} · {view.loc[view['id']==x, 'categorie'].iloc[0]}")
+                gekozen_id = st.selectbox(
+                    "Selecteer een retourbon die nog verwerkt moet worden",
+                    opties,
+                    format_func=lambda x: (
+                        f"ID {x} · bon "
+                        f"{te_bewerken.loc[te_bewerken['id'] == x, 'bonnummer'].iloc[0]} · "
+                        f"{te_bewerken.loc[te_bewerken['id'] == x, 'categorie'].iloc[0]}"
+                    ),
+                    key="leeggoed_openstaande_bon_selectie",
+                )
                 rij = view[view["id"] == gekozen_id].iloc[0]
                 with st.form("leeggoed_update_form"):
                     opgehaald_n = st.checkbox("Opgehaald?", value=bool(rij.get("opgehaald", False)))
@@ -1328,6 +1350,8 @@ if menu == "♻️ Leeggoedbeheer":
                         st.rerun()
                     except Exception as exc:
                         st.error(f"Opslaan mislukt: {exc}")
+            else:
+                st.success("Alle retourbonnen zijn verwerkt. Er zijn geen openstaande regels om bij te werken.")
         else:
             st.info("Er zijn nog geen retourbonregels.")
 
