@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v46 - datum in bonselectie"
+APP_VERSION = "v47 - startknoppen compacter"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -789,6 +789,27 @@ if menu == "🏠 Startpagina":
             transform: translateY(-3px);
             border-color: rgba(38,143,121,.48);
             box-shadow: 0 10px 24px rgba(20,35,45,.10);
+        }
+        /* Compacte, gecentreerde actieknoppen onder de modulekaarten */
+        div[class*="st-key-open_shrink_module"],
+        div[class*="st-key-open_leeggoed_module"] {
+            width: 88% !important;
+            margin: 0 auto !important;
+        }
+        div[class*="st-key-open_shrink_module"] button,
+        div[class*="st-key-open_leeggoed_module"] button {
+            min-height: 36px !important;
+            height: 36px !important;
+            padding: 6px 14px !important;
+            border-radius: 9px !important;
+            font-size: 13px !important;
+            line-height: 1.2 !important;
+            box-shadow: 0 2px 7px rgba(20,35,45,.07) !important;
+        }
+        div[class*="st-key-open_shrink_module"] button:hover,
+        div[class*="st-key-open_leeggoed_module"] button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 12px rgba(20,35,45,.12) !important;
         }
         .module-icon { font-size: 38px; margin-bottom: 12px; }
         .module-title { font-size: 23px; font-weight: 750; margin-bottom: 8px; color: #20252b; }
