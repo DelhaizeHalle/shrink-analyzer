@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v48 - startknoppen met extra ruimte"
+APP_VERSION = "v50 - jaarselectie tot volgend jaar"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -921,7 +921,8 @@ if menu == "♻️ Leeggoedbeheer":
         # Zelfde meerkeuze-pill selector als bij de Shrink Analyzer.
         # Huidig en volgend jaar zijn ook beschikbaar voordat er data voor bestaat.
         jaar_opties = sorted(
-            set(beschikbare_jaren + [huidig_jaar, huidig_jaar + 1])
+            {jaar for jaar in beschikbare_jaren if jaar <= huidig_jaar + 1}
+            | {huidig_jaar, huidig_jaar + 1}
         )
         standaard_jaren = [huidig_jaar] if huidig_jaar in jaar_opties else jaar_opties[-1:]
 
@@ -1866,8 +1867,13 @@ elif menu == "📊 Dashboard":
     )
     weekly["shrink_pct"] = safe_pct(weekly["shrink"], weekly["sales"])
 
-    jaar_opties = sorted(weekly["jaar"].dropna().astype(int).unique().tolist())
-    standaard_jaren = jaar_opties[-2:]
+    # Toon ook het huidige en volgende kalenderjaar, zelfs als er nog
+    # geen shrinkgegevens voor bestaan. Zo kan het nieuwe jaar vooraf gekozen worden.
+    jaren_met_data = sorted(weekly["jaar"].dropna().astype(int).unique().tolist())
+    huidig_jaar = pd.Timestamp.today().year
+    jaar_opties = sorted({jaar for jaar in jaren_met_data if jaar <= huidig_jaar + 1} | {huidig_jaar, huidig_jaar + 1})
+    # Behoud de bestaande standaardselectie: de twee recentste jaren met data.
+    standaard_jaren = jaren_met_data[-2:]
 
     st.subheader("📅 Jaarvergelijking")
     st.caption("Selecteer de jaren die je wilt vergelijken")
