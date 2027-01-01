@@ -23,7 +23,7 @@ from supabase import create_client
 # =====================
 
 DEBUG = False
-APP_VERSION = "v47 - startknoppen compacter"
+APP_VERSION = "v48 - startknoppen met extra ruimte"
 st.set_page_config(layout="wide")
 
 STORE_ID = "delhaize_halle"
@@ -793,16 +793,16 @@ if menu == "🏠 Startpagina":
         /* Compacte, gecentreerde actieknoppen onder de modulekaarten */
         div[class*="st-key-open_shrink_module"],
         div[class*="st-key-open_leeggoed_module"] {
-            width: 88% !important;
-            margin: 0 auto !important;
+            width: 78% !important;
+            margin: 12px auto 0 auto !important;
         }
         div[class*="st-key-open_shrink_module"] button,
         div[class*="st-key-open_leeggoed_module"] button {
-            min-height: 36px !important;
-            height: 36px !important;
-            padding: 6px 14px !important;
+            min-height: 32px !important;
+            height: 32px !important;
+            padding: 4px 12px !important;
             border-radius: 9px !important;
-            font-size: 13px !important;
+            font-size: 12px !important;
             line-height: 1.2 !important;
             box-shadow: 0 2px 7px rgba(20,35,45,.07) !important;
         }
